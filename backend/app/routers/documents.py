@@ -12,7 +12,7 @@ from app.db import get_db
 from app.models import CATEGORIES, Document, Item
 from app.schemas import FacetCount, ItemDetail, ItemList, ItemOut, ItemUpdate, Stats, UploadResult
 from app.security import require_user
-from app.services import storage
+from app.services import storage, vault
 from app.services.indexing import schedule_index
 from app.services.pipeline import schedule_processing
 
@@ -134,17 +134,27 @@ def delete_document(item_id: uuid.UUID, db: Session = Depends(get_db)):
 @router.get("/documents/{item_id}/file")
 def download(item_id: uuid.UUID, download: bool = False, db: Session = Depends(get_db)):
     item = _get_item(db, item_id)
-    if not item.document:
+    doc = item.document
+    if not doc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Sin archivo")
-    mime = item.document.mime
+    found = storage.locate(doc.path, doc.filename, doc.sha256, doc.size)
+    if found is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "El archivo ya no está en tu vault")
+    if str(found) != doc.path:
+        # Lo moviste o renombraste en el Finder: Jarvis apunta a su sitio nuevo.
+        doc.path, doc.filename = str(found), found.name
+        if item.filed_to and (root := vault.root()) is not None:
+            item.entities = {**item.entities, "filed_to": found.relative_to(root).as_posix()}
+        db.commit()
+    mime = doc.mime
     headers = {"X-Content-Type-Options": "nosniff"}
     if any(kind in mime for kind in ACTIVE_CONTENT):
         # Un HTML o SVG subido podría ejecutar código con tu sesión: se aísla.
         headers["Content-Security-Policy"] = "sandbox"
     return FileResponse(
-        item.document.path,
+        doc.path,
         media_type=mime,
-        filename=item.document.filename,
+        filename=doc.filename,
         content_disposition_type="attachment" if download else "inline",
         headers=headers,
     )

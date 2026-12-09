@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Download, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Download, FolderSearch, RefreshCw, Trash2 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button, Empty, Field, Input, Loading, Select, Textarea } from "../components/ui";
 import { api, type Item, type ItemDetail } from "../lib/api";
 import { fmt } from "../lib/dates";
+import { macLink, MAC_HELP, onMac } from "../lib/mac";
 import { GoLink, Page, Shared, useGo } from "../lib/nav";
 
 const sizeLabel = (bytes: number) => (bytes > 1_048_576 ? `${(bytes / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
@@ -99,14 +100,37 @@ export default function DocumentPage() {
             {d.document.ocr_used ? ", leído con OCR" : ""}. Subido el {fmt(d.created_at, "d 'de' MMMM yyyy")}.
           </p>
         )}
+        {d.filed_to && (
+          <p className="mt-1 text-sm break-all text-faint" title="Está en tu vault: lo ves también en el Finder">
+            En tu vault: {d.filed_to.split("/").join(" › ")}
+          </p>
+        )}
         <div className="mt-4 flex flex-wrap gap-2">
+          {onMac && d.filed_to && (
+            <>
+              <a
+                href={macLink("abrir", d.filed_to)}
+                title={`Lo abre con su app del Mac (Vista Previa, Pages, Excel…). ${MAC_HELP}`}
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-cobalt px-3.5 font-semibold text-paper hover:brightness-110"
+              >
+                Abrir en el Mac <ArrowUpRight size={16} />
+              </a>
+              <a
+                href={macLink("finder", d.filed_to)}
+                title={MAC_HELP}
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line bg-surface px-3.5 hover:bg-sunken"
+              >
+                <FolderSearch size={16} /> Mostrar en el Finder
+              </a>
+            </>
+          )}
           <a
             href={api.fileUrl(id)}
             target="_blank"
             rel="noreferrer"
             className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line bg-surface px-3.5 hover:bg-sunken"
           >
-            Abrir original
+            {onMac && d.filed_to ? "Abrir en el navegador" : "Abrir original"}
           </a>
           <a href={api.fileUrl(id, true)} className="inline-flex h-10 items-center gap-1.5 rounded-lg px-3.5 text-muted hover:bg-sunken hover:text-ink">
             <Download size={16} /> Descargar
