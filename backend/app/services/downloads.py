@@ -174,16 +174,18 @@ def file_document(db: Session, item: Item) -> str | None:
     name = clean_name(item, src.suffix)
     dest = vault._unique(folder, Path(name).stem, Path(name).suffix)
     shutil.move(str(src), dest)
+    storage.prune_empty(src.parent)  # la carpeta <id>/ de una subida queda vacía
     doc.path = str(dest)
     doc.filename = dest.name
     attachment = dest.relative_to(r).as_posix()
+    from_downloads = bool((item.entities or {}).get("origin"))
 
     details = [f"- **Tipo:** {item.doc_type}" if item.doc_type else None,
                f"- **Categoría:** {category}",
                f"- **Fecha:** {item.doc_date:%d/%m/%Y}" if item.doc_date else None,
                f"- **Vence:** {item.expires_on:%d/%m/%Y}" if item.expires_on else None,
                f"- **Archivo:** [[{attachment}|{dest.name}]]",
-               f"- **Venía de:** Descargas/{src.name}"]
+               f"- **Venía de:** Descargas/{src.name}" if from_downloads else "- **Venía de:** subido a Jarvis"]
     people = [e.get("name") for e in (item.entities or {}).get("list", []) if e.get("name")]
     body = "\n".join(filter(None, [
         item.summary or "",
@@ -207,7 +209,7 @@ def file_document(db: Session, item: Item) -> str | None:
     note_path = vault.write_note(db, vault.DOCS_FOLDER, item.title or dest.stem, body, fm, links=["Documentos"])
     item.entities = {**(item.entities or {}), "filed_to": attachment, "note": note_path}
     rebuild_index(db)
-    activity(db, title=f"Archivado: {item.title}", body=f"Descargas → {attachment}",
+    activity(db, title=f"Archivado: {item.title}", body=f"{'Descargas' if from_downloads else 'Subido'} → {attachment}",
              url=f"/documentos/{item.id}", key=f"filed:{item.id}")
     db.commit()
     log.info("Archivado %s → %s", src.name, attachment)
@@ -249,8 +251,25 @@ def _scan(db: Session, payload: dict) -> None:
 @handler("file_document")
 def _file(db: Session, payload: dict) -> None:
     item = db.get(Item, uuid.UUID(payload["item_id"]))
-    if item is not None and item.status == "ready":
+    if item is not None and item.status == "ready" and not (item.entities or {}).get("filed_to"):
         file_document(db, item)
+
+
+def file_pending(db: Session) -> int:
+    """Pone en cola el archivado de los documentos que aún viven solo dentro de Jarvis
+    (los subidos antes de que se archivaran en el vault). Devuelve cuántos."""
+    from app.services.jobs import enqueue
+
+    if vault.root() is None:
+        return 0
+    queued = 0
+    for item in db.scalars(
+        select(Item).where(Item.kind == "document", Item.status == "ready", Item.entities["filed_to"].astext.is_(None))
+    ):
+        enqueue(db, "file_document", {"item_id": str(item.id)}, dedupe=True)
+        queued += 1
+    db.commit()
+    return queued
 
 
 def ai_ready() -> bool:

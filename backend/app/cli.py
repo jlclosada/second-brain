@@ -3,6 +3,7 @@
     python -m app.cli migrate          aplica las migraciones pendientes
     python -m app.cli reset-password   pone una contraseña nueva (y quita el segundo factor)
     python -m app.cli refile-names     vuelve a poner nombre a los documentos ya archivados
+    python -m app.cli file-uploads     archiva en el vault (Adjuntos/) los documentos subidos antes
 """
 
 import getpass
@@ -39,6 +40,11 @@ def main() -> None:
 
         with SessionLocal() as db:
             print(f"Documentos renombrados: {refile_names(db)}")
+    elif command == "file-uploads":
+        from app.services.downloads import file_pending
+
+        with SessionLocal() as db:
+            print(f"Documentos en cola para archivar en el vault: {file_pending(db)}. El worker los mueve en segundos.")
     else:
         sys.exit(__doc__)
 

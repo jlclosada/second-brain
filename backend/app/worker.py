@@ -47,6 +47,9 @@ def main() -> None:
 
     with SessionLocal() as session:
         jobs.requeue_stale(session)
+        # Los documentos subidos antes de archivarse en el vault pasan a Adjuntos/ (y al Finder).
+        if queued := downloads.file_pending(session):
+            log.info("Documentos por archivar en el vault: %s", queued)
     log.info("Worker listo (IA: %s)", "Claude" if settings.anthropic_api_key else "reglas")
 
     # Conexión dedicada para el lock del planificador: se mantiene mientras el worker viva.

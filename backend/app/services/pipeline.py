@@ -9,6 +9,7 @@ from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.models import Item
+from app.services import vault
 from app.services.classify import classify
 from app.services.extract import extract_text
 from app.services.indexing import reindex
@@ -69,8 +70,9 @@ def _process_document(db: Session, payload: dict) -> None:
     db.commit()
     process_item(db, item)
     log.info("Procesado: %s → %s / %s", item.id, item.category, item.title)
-    if (item.entities or {}).get("origin") and not (item.entities or {}).get("filed_to"):
-        # Llegó solo desde Descargas: ahora se ordena en el vault.
+    if item.status == "ready" and vault.root() is not None and not (item.entities or {}).get("filed_to"):
+        # Venga de Descargas o de una subida, el original se archiva en el vault
+        # (Adjuntos/<categoría>/) para que esté también en el Finder.
         enqueue(db, "file_document", {"item_id": str(item.id)}, dedupe=True)
 
 
