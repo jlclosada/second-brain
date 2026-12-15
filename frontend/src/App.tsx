@@ -1,23 +1,28 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect } from "react";
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 
 import Shell from "./components/Shell";
 import { Loading } from "./components/ui";
 import { api } from "./lib/api";
 import LoginPage from "./pages/Login";
-import TodayPage from "./pages/Today";
+import JarvisPage from "./pages/Jarvis";
 
-// Hoy carga al instante; el resto de secciones se descargan al abrirlas.
-const AssistantPage = lazy(() => import("./pages/Assistant"));
+// Jarvis carga al instante; el resto de secciones se descargan al abrirlas.
 const CalendarPage = lazy(() => import("./pages/Calendar"));
+const CoachPage = lazy(() => import("./pages/Coach"));
 const DocumentPage = lazy(() => import("./pages/DocumentDetail"));
 const DocumentsPage = lazy(() => import("./pages/Documents"));
+const InboxPage = lazy(() => import("./pages/Inbox"));
 const JournalPage = lazy(() => import("./pages/Journal"));
 const NotePage = lazy(() => import("./pages/NoteDetail"));
 const NotesPage = lazy(() => import("./pages/Notes"));
+const PeoplePage = lazy(() => import("./pages/People"));
+const PersonPage = lazy(() => import("./pages/PersonDetail"));
 const ProjectPage = lazy(() => import("./pages/ProjectDetail"));
 const ProjectsPage = lazy(() => import("./pages/Projects"));
+const LearningPage = lazy(() => import("./pages/Learning"));
+const RoutinePage = lazy(() => import("./pages/Routine"));
 const SearchPage = lazy(() => import("./pages/Search"));
 const SettingsPage = lazy(() => import("./pages/Settings"));
 const TasksPage = lazy(() => import("./pages/Tasks"));
@@ -43,8 +48,11 @@ export default function App() {
     <Shell>
       <Suspense fallback={<Loading />}>
         <Routes>
-          <Route path="/" element={<TodayPage />} />
-          <Route path="/hoy" element={<TodayPage />} />
+          <Route path="/" element={<JarvisPage />} />
+          <Route path="/hoy" element={<Navigate to="/" replace />} />
+          <Route path="/memoria" element={<Navigate to="/" replace />} />
+          <Route path="/bandeja" element={<InboxPage />} />
+          <Route path="/biblioteca" element={<Navigate to="/" replace />} />
           <Route path="/calendario" element={<CalendarPage />} />
           <Route path="/tareas" element={<TasksPage />} />
           <Route path="/notas" element={<NotesPage />} />
@@ -52,12 +60,17 @@ export default function App() {
           <Route path="/diario/:day?" element={<JournalPage />} />
           <Route path="/documentos" element={<DocumentsPage />} />
           <Route path="/documentos/:id" element={<DocumentPage />} />
+          <Route path="/personas" element={<PeoplePage />} />
+          <Route path="/personas/:id" element={<PersonPage />} />
           <Route path="/proyectos" element={<ProjectsPage />} />
           <Route path="/proyectos/:id" element={<ProjectPage />} />
+          <Route path="/aprender" element={<LearningPage />} />
+          <Route path="/coach" element={<CoachPage />} />
+          <Route path="/rutina/*" element={<RoutinePage />} />
           <Route path="/buscar" element={<SearchPage />} />
-          <Route path="/asistente" element={<AssistantPage />} />
+          <Route path="/asistente" element={<Navigate to="/" replace />} />
           <Route path="/ajustes" element={<SettingsPage />} />
-          <Route path="*" element={<TodayPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
     </Shell>

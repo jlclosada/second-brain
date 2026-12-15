@@ -1,95 +1,50 @@
 @import "@fontsource-variable/bricolage-grotesque";
 @import "@fontsource-variable/atkinson-hyperlegible-next";
+@import "@fontsource-variable/jetbrains-mono";
 @import "tailwindcss";
 
 /*
-  Paleta "azulejo": porcelana fría, tinta azul noche, cobalto para actuar,
-  ocre para el ahora (la línea de la hora actual, lo que toca hoy).
+  Jarvis: una consola de trabajo oscura y sobria. Capas sólidas bien separadas
+  (fondo → panel → tarjeta → elemento elevado), bordes visibles y un único color
+  de acción (azul). El ámbar marca el ahora y lo que vence; verde y rojo, estados.
 */
 :root {
-  --paper: #f1f4f3;
-  --surface: #ffffff;
-  --sunken: #e7ecea;
-  --ink: #16202c;
-  --muted: #5a6472;
-  --faint: #8a94a1;
-  --line: #d6dcdf;
-  --cobalt: #2340b0;
-  --cobalt-soft: #e3e8fb;
-  --ochre: #c98a10;
-  --ochre-soft: #fbf0d6;
-  --moss: #3d7652;
-  --moss-soft: #e1efe5;
-  --clay: #b5372b;
-  --clay-soft: #f8e3df;
-  --plum: #7a3e8e;
-  --teal: #1f7a80;
-  --rose: #b8456f;
-  --slate: #56657a;
-  --shadow: 0 1px 2px rgb(22 32 44 / 0.06), 0 8px 24px -12px rgb(22 32 44 / 0.18);
-  color-scheme: light;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --paper: #0f1722;
-    --surface: #162030;
-    --sunken: #0b121b;
-    --ink: #e7ebf1;
-    --muted: #9aa6b6;
-    --faint: #6b7889;
-    --line: #26334a;
-    --cobalt: #8098ff;
-    --cobalt-soft: #1d2a52;
-    --ochre: #f0b443;
-    --ochre-soft: #3a2c10;
-    --moss: #74c08f;
-    --moss-soft: #16301f;
-    --clay: #f0806f;
-    --clay-soft: #3c1a16;
-    --plum: #c792d8;
-    --teal: #63c4c9;
-    --rose: #ef8fb2;
-    --slate: #a2b0c4;
-    --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px -12px rgb(0 0 0 / 0.6);
-    color-scheme: dark;
-  }
-}
-
-:root[data-theme="dark"] {
-  --paper: #0f1722;
-  --surface: #162030;
-  --sunken: #0b121b;
-  --ink: #e7ebf1;
-  --muted: #9aa6b6;
-  --faint: #6b7889;
-  --line: #26334a;
-  --cobalt: #8098ff;
-  --cobalt-soft: #1d2a52;
-  --ochre: #f0b443;
-  --ochre-soft: #3a2c10;
-  --moss: #74c08f;
-  --moss-soft: #16301f;
-  --clay: #f0806f;
-  --clay-soft: #3c1a16;
-  --plum: #c792d8;
-  --teal: #63c4c9;
-  --rose: #ef8fb2;
-  --slate: #a2b0c4;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px -12px rgb(0 0 0 / 0.6);
+  --paper: #0a0c11;
+  --surface: #11141b;
+  --sunken: #0d1015;
+  --raised: #181c25;
+  --ink: #eceff5;
+  --muted: #a1a9ba;
+  --faint: #6c7487;
+  --line: #222734;
+  --line-strong: #323849;
+  --cobalt: #6f9cff;
+  --cobalt-soft: rgb(111 156 255 / 0.14);
+  --violet: #a78bfa;
+  --cyan: #45d9ec;
+  --ochre: #f5b14c;
+  --ochre-soft: rgb(245 177 76 / 0.14);
+  --moss: #34d399;
+  --moss-soft: rgb(52 211 153 / 0.13);
+  --clay: #f87171;
+  --clay-soft: rgb(248 113 113 / 0.13);
+  --plum: #c49bff;
+  --teal: #39d0e0;
+  --rose: #ff7ab6;
+  --slate: #8796b0;
+  --glass: #11141b;
+  --glass-hi: rgb(255 255 255 / 0.025);
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 8px 24px -12px rgb(0 0 0 / 0.6);
+  --night: #0a0c11;
+  --night-ink: #eceff5;
   color-scheme: dark;
-}
-
-/* Siempre oscuro, también en modo claro: el panel del acceso y el logotipo. */
-:root {
-  --night: #16202c;
-  --night-ink: #eef1f5;
 }
 
 @theme inline {
   --color-night: var(--night);
   --color-night-ink: var(--night-ink);
   --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
   --font-sans: "Atkinson Hyperlegible Next Variable", ui-sans-serif, system-ui, sans-serif;
   --color-paper: var(--paper);
   --color-surface: var(--surface);
@@ -100,6 +55,11 @@
   --color-line: var(--line);
   --color-cobalt: var(--cobalt);
   --color-cobalt-soft: var(--cobalt-soft);
+  --color-violet: var(--violet);
+  --color-cyan: var(--cyan);
+  --color-raised: var(--raised);
+  --color-glass: var(--glass);
+  --color-line-strong: var(--line-strong);
   --color-ochre: var(--ochre);
   --color-ochre-soft: var(--ochre-soft);
   --color-moss: var(--moss);
@@ -143,7 +103,7 @@ h3 {
   font-family: var(--font-display);
   font-optical-sizing: auto;
   text-wrap: balance;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
 }
 
 p {
@@ -180,6 +140,13 @@ mark {
 .scrollbar-thin {
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
+}
+
+.scrollbar-none {
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
 }
 
 /* Texto de notas y respuestas del asistente */
@@ -377,4 +344,124 @@ mark {
 }
 .palette-item[data-selected="true"] {
   background: var(--sunken);
+}
+
+/* ── Jarvis: atmósfera ─────────────────────────────────────────────────────
+   Una aurora lenta detrás de todo, grano fino encima y tarjetas de vidrio. */
+/* Fondo: un leve resplandor arriba, sin movimiento, para dar profundidad. */
+.aurora {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(80rem 28rem at 50% -12rem, rgb(111 156 255 / 0.07), transparent 70%), var(--paper);
+}
+
+/* Tarjeta: superficie sólida con borde y sombra corta. */
+.glass {
+  background: linear-gradient(180deg, var(--glass-hi), transparent 60%), var(--glass);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+.glass-hover {
+  transition:
+    border-color 0.2s,
+    background 0.2s;
+}
+.glass-hover:hover {
+  border-color: var(--line-strong);
+}
+
+/* Antes era un degradado animado; ahora un título limpio. */
+.text-glow {
+  color: var(--ink);
+}
+
+/* Barras flotantes del móvil: el único sitio con desenfoque. */
+.chrome {
+  background: rgb(17 20 27 / 0.82);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+}
+
+kbd,
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.3rem;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: 0.3rem;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  color: var(--muted);
+  background: var(--sunken);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-feature-settings: "zero";
+  letter-spacing: -0.01em;
+}
+
+/* Etiqueta pequeña de sección, estilo consola */
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+/* Punto que late: algo está pasando */
+.pulse-dot {
+  position: relative;
+}
+.pulse-dot::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 9999px;
+  background: currentColor;
+  opacity: 0.35;
+  animation: pulse-ring 1.8s ease-out infinite;
+}
+@keyframes pulse-ring {
+  from {
+    transform: scale(0.6);
+    opacity: 0.45;
+  }
+  to {
+    transform: scale(1.8);
+    opacity: 0;
+  }
+}
+
+/* El cursor que parpadea mientras Jarvis escribe */
+.caret::after {
+  content: "";
+  display: inline-block;
+  width: 0.5ch;
+  height: 1.05em;
+  margin-left: 2px;
+  vertical-align: -0.15em;
+  background: var(--cobalt);
+  animation: caret 1s steps(2) infinite;
+}
+@keyframes caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+
+/* Huecos libres en la franja del día: rayado verde suave */
+.gap-hatch {
+  background: repeating-linear-gradient(135deg, rgb(52 211 153 / 0.16) 0 4px, transparent 4px 8px);
+  border-left: 1px solid rgb(52 211 153 / 0.35);
+  border-right: 1px solid rgb(52 211 153 / 0.35);
 }

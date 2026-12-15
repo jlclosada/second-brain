@@ -12,7 +12,7 @@ from app.db import get_db
 from app.models import CATEGORIES, Document, Item
 from app.schemas import FacetCount, ItemDetail, ItemList, ItemOut, ItemUpdate, Stats, UploadResult
 from app.security import require_user
-from app.services import storage
+from app.services import storage, vault
 from app.services.indexing import schedule_index
 from app.services.pipeline import schedule_processing
 
@@ -83,7 +83,7 @@ def list_documents(
     items = db.scalars(
         query.options(selectinload(Item.document))
         .order_by(Item.doc_date.desc().nulls_last(), Item.created_at.desc())
-        .limit(min(limit, 200))
+        .limit(min(limit, 2000))
         .offset(offset)
     ).all()
     return ItemList(items=[ItemOut.model_validate(i) for i in items], total=total or 0)
@@ -134,17 +134,27 @@ def delete_document(item_id: uuid.UUID, db: Session = Depends(get_db)):
 @router.get("/documents/{item_id}/file")
 def download(item_id: uuid.UUID, download: bool = False, db: Session = Depends(get_db)):
     item = _get_item(db, item_id)
-    if not item.document:
+    doc = item.document
+    if not doc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Sin archivo")
-    mime = item.document.mime
+    found = storage.locate(doc.path, doc.filename, doc.sha256, doc.size)
+    if found is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "El archivo ya no está en tu vault")
+    if str(found) != doc.path:
+        # Lo moviste o renombraste en el Finder: Jarvis apunta a su sitio nuevo.
+        doc.path, doc.filename = str(found), found.name
+        if item.filed_to and (root := vault.root()) is not None:
+            item.entities = {**item.entities, "filed_to": found.relative_to(root).as_posix()}
+        db.commit()
+    mime = doc.mime
     headers = {"X-Content-Type-Options": "nosniff"}
     if any(kind in mime for kind in ACTIVE_CONTENT):
         # Un HTML o SVG subido podría ejecutar código con tu sesión: se aísla.
         headers["Content-Security-Policy"] = "sandbox"
     return FileResponse(
-        item.document.path,
+        doc.path,
         media_type=mime,
-        filename=item.document.filename,
+        filename=doc.filename,
         content_disposition_type="attachment" if download else "inline",
         headers=headers,
     )
@@ -180,3 +190,22 @@ def stats(db: Session = Depends(get_db)):
         years=sorted(facet(Item.year), key=lambda f: f.value, reverse=True),
         expiring=[ItemOut.model_validate(i) for i in expiring],
     )
+
+
+@router.get("/archive")
+def archive(db: Session = Depends(get_db)):
+    """Todos los documentos, ordenados como un archivo: categoría → año → documentos (lo más reciente primero)."""
+    items = db.scalars(
+        select(Item).options(selectinload(Item.document)).where(Item.kind == "document", Item.status == "ready")
+        .order_by(Item.category, Item.year.desc().nulls_last(), Item.doc_date.desc().nulls_last(), Item.title)
+    ).all()
+    categories: dict[str, dict[int | None, list]] = {}
+    for item in items:
+        categories.setdefault(item.category or "Otros", {}).setdefault(item.year, []).append(ItemOut.model_validate(item))
+    out = [
+        {"category": cat, "count": sum(len(v) for v in years.values()),
+         "years": [{"year": y, "items": docs} for y, docs in years.items()]}
+        for cat, years in categories.items()
+    ]
+    # Primero las categorías con más papeles; «Otros» siempre al final.
+    return sorted(out, key=lambda c: (c["category"] == "Otros", -c["count"], c["category"]))

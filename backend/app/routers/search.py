@@ -17,11 +17,11 @@ router = APIRouter(prefix="/api", tags=["search"], dependencies=[Depends(require
 def search_endpoint(
     q: str,
     category: str | None = None,
-    kind: Literal["document", "note", "task", "event"] | None = None,
+    kind: Literal["document", "note", "task", "event", "email"] | None = None,
     limit: int = 20,
     db: Session = Depends(get_db),
 ):
-    parsed, hits = search(db, q[:300], category=category, limit=min(limit, 50), kind=kind)
+    parsed, hits = search(db, q[:300], category=category, limit=min(limit, 100), kind=kind)
     items = {
         i.id: i
         for i in db.scalars(
@@ -32,6 +32,7 @@ def search_endpoint(
         query=q,
         text=parsed.text,
         years=parsed.years,
+        months=parsed.months,
         hits=[
             SearchHit(
                 item=ItemOut.model_validate(items[h.item_id]),

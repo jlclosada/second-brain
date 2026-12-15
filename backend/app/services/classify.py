@@ -1,5 +1,6 @@
 """Clasificación de documentos: Claude Haiku si hay clave de API, reglas sencillas si no."""
 
+import base64
 import logging
 import re
 import unicodedata
@@ -51,31 +52,45 @@ Devuelve sus metadatos para poder encontrarlo después buscando cosas como "segu
 
 - category: elige la más útil de {", ".join(CATEGORIES)}. Un seguro de coche es Vehículo; uno de hogar, Hogar.
 - year: el año al que se refiere el documento (periodo de la póliza, ejercicio fiscal, fecha de la factura).
-- title: claro y específico, con la entidad y el año cuando existan.
+- title: claro y específico, con la entidad y el año cuando existan. Nombra lo que ES, no cómo es el archivo:
+  nada de "imagen", "PDF", "documento sin texto", "captura" ni el nombre del archivo. Máximo 8 palabras.
+  Ejemplos: "Logotipo Administratum", "Cartel torneo Warhammer 40k 2026", "Certificado titularidad cuenta Santander".
+- Documentos periódicos (nóminas, facturas, recibos, extractos): pon en el título el mes y el año del periodo
+  ("Nómina junio 2023 Acme", "Factura luz marzo 2024 Iberdrola") y en doc_date el último día de ese periodo.
 - Las fechas en formato AAAA-MM-DD. Si un dato no aparece, déjalo vacío; no lo inventes."""
 
 
-def classify(text: str, filename: str) -> DocumentInfo:
+VISION_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
+VISION_MAX_BYTES = 4 * 1024 * 1024
+
+
+def classify(text: str, filename: str, path: Path | None = None) -> DocumentInfo:
     settings = get_settings()
-    if settings.anthropic_api_key and text.strip():
+    # Una foto sin apenas texto (un tique, una captura, una foto de un DNI): Claude la mira.
+    image = path if path and path.suffix.lower() in VISION_TYPES and len(text.strip()) < 200 else None
+    if settings.anthropic_api_key and (text.strip() or image):
         try:
-            return _classify_with_claude(text, filename)
+            return _classify_with_claude(text, filename, image)
         except anthropic.APIError as exc:
             log.warning("Clasificación con Claude fallida, se usan reglas: %s", exc)
     return classify_with_rules(text, filename)
 
 
-def _classify_with_claude(text: str, filename: str) -> DocumentInfo:
+def _classify_with_claude(text: str, filename: str, image: Path | None = None) -> DocumentInfo:
     settings = get_settings()
     client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
+    content: list[dict] = []
+    if image is not None and image.stat().st_size <= VISION_MAX_BYTES:
+        content.append({"type": "image", "source": {
+            "type": "base64", "media_type": VISION_TYPES[image.suffix.lower()],
+            "data": base64.standard_b64encode(image.read_bytes()).decode(),
+        }})
+    content.append({"type": "text", "text": f"Archivo: {filename}\n\n<documento>\n{text[:CLASSIFY_CHARS]}\n</documento>"})
     response = client.messages.parse(
         model=settings.classify_model,
         max_tokens=2048,
         system=SYSTEM_PROMPT,
-        messages=[{
-            "role": "user",
-            "content": f"Archivo: {filename}\n\n<documento>\n{text[:CLASSIFY_CHARS]}\n</documento>",
-        }],
+        messages=[{"role": "user", "content": content}],
         output_format=DocumentInfo,
     )
     if response.stop_reason == "refusal" or response.parsed_output is None:

@@ -1,4 +1,5 @@
 import logging
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -10,7 +11,25 @@ from starlette.middleware.gzip import GZipMiddleware
 
 from app.config import get_settings
 from app.db import SessionLocal
-from app.routers import assistant, auth, calendar, documents, notes, notifications, projects, search, tasks, today
+from app.routers import (
+    assistant,
+    auth,
+    calendar,
+    coach,
+    documents,
+    integrations,
+    learning,
+    life,
+    memory,
+    notes,
+    notifications,
+    people,
+    plan,
+    projects,
+    search,
+    tasks,
+    today,
+)
 from app.security import CSRF_HEADER
 
 log = logging.getLogger(__name__)
@@ -36,9 +55,20 @@ CSP = "; ".join([
 ])
 
 
+def _warm_search() -> None:
+    """Carga el modelo de búsqueda por significado al arrancar: la primera búsqueda ya es rápida."""
+    try:
+        from app.services.embeddings import embed_query
+
+        embed_query("calentar")
+    except Exception:  # noqa: BLE001  si falla, se cargará en la primera búsqueda
+        log.warning("No se pudo precargar el modelo de búsqueda", exc_info=True)
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     get_settings().files_dir.mkdir(parents=True, exist_ok=True)
+    threading.Thread(target=_warm_search, daemon=True).start()
     yield
 
 
@@ -63,7 +93,7 @@ async def security(request: Request, call_next):
     headers.setdefault("X-Content-Type-Options", "nosniff")
     headers.setdefault("Referrer-Policy", "same-origin")
     headers.setdefault("X-Frame-Options", "SAMEORIGIN")
-    headers.setdefault("Permissions-Policy", "camera=(self), microphone=(), geolocation=(), payment=()")
+    headers.setdefault("Permissions-Policy", "camera=(self), microphone=(self), geolocation=(), payment=()")
     headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
     headers.setdefault("Content-Security-Policy", CSP)
     if request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https":
@@ -73,7 +103,8 @@ async def security(request: Request, call_next):
     return response
 
 
-for module in (auth, documents, search, notes, tasks, calendar, projects, today, notifications, assistant):
+for module in (auth, documents, search, notes, tasks, calendar, projects, today, notifications, assistant, integrations, memory,
+               people, life, plan, learning, coach):
     app.include_router(module.router)
 app.include_router(calendar.feed_router)
 

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, CheckSquare, FileText, NotebookPen, Search } from "lucide-react";
+import { CalendarDays, CheckSquare, FileText, Gem, Mail, NotebookPen, Search } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
@@ -12,6 +12,8 @@ const KIND = {
   note: { label: "Nota", icon: NotebookPen },
   task: { label: "Tarea", icon: CheckSquare },
   event: { label: "Evento", icon: CalendarDays },
+  email: { label: "Correo", icon: Mail },
+  vault: { label: "Memoria", icon: Gem },
 };
 
 export default function SearchPage() {
@@ -63,6 +65,7 @@ export default function SearchPage() {
             { value: "note", label: "Notas" },
             { value: "task", label: "Tareas" },
             { value: "event", label: "Eventos" },
+            { value: "email", label: "Correos" },
           ]}
         />
       </div>
@@ -72,7 +75,7 @@ export default function SearchPage() {
       ) : results.isPending ? (
         <Loading label="Buscando" />
       ) : !results.data?.hits.length ? (
-        <Empty title={`Nada para «${q}»`}>Prueba con otras palabras o pregunta al asistente.</Empty>
+        <Empty title={`Nada para «${q}»`}>Prueba con otras palabras o pregúntale a Jarvis.</Empty>
       ) : (
         <>
           {results.data.years.length > 0 && <p className="mb-3 text-sm text-muted">Filtrando por {results.data.years.join(", ")}.</p>}
@@ -81,7 +84,7 @@ export default function SearchPage() {
               const k = KIND[h.item.kind];
               return (
                 <li key={h.item.id} className="border-t border-line">
-                  <GoLink to={itemPath(h.item.kind, h.item.id)} className="group flex gap-4 py-4">
+                  <GoLink to={itemPath(h.item.kind, h.item.id, h.item.title, h.item.category)} className="group flex gap-4 py-4">
                     <k.icon size={19} className="mt-0.5 shrink-0 text-faint" />
                     <div className="min-w-0">
                       <p className="font-medium group-hover:text-cobalt">{h.item.title}</p>

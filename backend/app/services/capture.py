@@ -12,11 +12,13 @@ from typing import Literal
 
 import anthropic
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
+from app.models import VaultNote
 from app.schemas import CaptureOut, EventIn, NoteIn, ReminderIn, TaskIn
-from app.services import brain
+from app.services import brain, vault
 from app.services.when import fold, parse
 
 log = logging.getLogger(__name__)
@@ -33,8 +35,9 @@ TAG_RE = re.compile(r"(?<!\w)#([\wáéíóúñü\-]{2,30})", re.IGNORECASE)
 
 class CaptureParse(BaseModel):
     kind: Literal["task", "event", "note", "reminder"] = Field(
-        description="event si tiene hora y es algo a lo que se asiste; reminder si pide que se le avise; "
-                    "note si es una idea o información; task en el resto de casos"
+        description="event si tiene hora o es una cita a la que se asiste (médico, dentista, reunión, llamada, "
+                    "cena…), aunque la persona diga 'tarea'; reminder si pide que se le avise; note si es una idea o "
+                    "información; task en el resto de casos"
     )
     title: str = Field(description="Título breve y claro, sin la fecha ni la hora")
     date: str | None = Field(default=None, description="AAAA-MM-DD")
@@ -63,7 +66,7 @@ def _rules(text: str, now: datetime) -> CaptureParse:
 
     if any(w in folded for w in REMINDER_WORDS) and when.at is not None:
         kind = "reminder"
-    elif any(w in folded for w in EVENT_WORDS) and when.day is not None:
+    elif any(w in folded for w in EVENT_WORDS) and (when.day is not None or when.at is not None):
         kind = "event"
     else:
         kind = "task"
@@ -124,21 +127,39 @@ def _t(value: str | None) -> time | None:
         return None
 
 
-def capture(db: Session, text: str, commit: bool = True) -> CaptureOut:
+def capture(db: Session, text: str, commit: bool = True, kind: str | None = None) -> CaptureOut:
     parsed, by = interpret(text)
+    if kind and kind != parsed.kind:
+        if kind == "note" and not parsed.body:
+            parsed.body = text
+        parsed.kind = kind
     tz = get_settings().tz
     day, at, end = _d(parsed.date), _t(parsed.time), _t(parsed.end_time)
     out = CaptureOut(kind=parsed.kind, title=parsed.title, tags=brain.clean_tags(parsed.tags),
                      priority=max(0, min(3, parsed.priority)), parsed_by=by)
 
+    if parsed.kind == "event" and day is None and at is not None:
+        # «Dentista a las 10» sin día: hoy si aún no ha pasado la hora, si no mañana.
+        now_local = datetime.now(tz)
+        day = now_local.date() if at > now_local.time() else now_local.date() + timedelta(days=1)
     if parsed.kind == "event" and day is None:
-        out.kind = "task"
+        if kind == "event":
+            day = datetime.now(tz).date()  # lo pediste como evento: hoy, todo el día
+        else:
+            out.kind = "task"
     if parsed.kind == "reminder" and at is None:
-        out.kind = "task"
+        if kind == "reminder":
+            at = (datetime.now(tz) + timedelta(hours=1)).time().replace(second=0, microsecond=0)
+        else:
+            out.kind = "task"
 
     if out.kind == "note":
         out.body = parsed.body or text
-        if commit:
+        if commit and vault.root() is not None:
+            # Con vault, las notas van a su Bandeja (su memoria) y no a la base.
+            path = vault.capture(db, parsed.title or out.body[:60], out.body, out.tags or None)
+            out.created_id = db.scalars(select(VaultNote.item_id).where(VaultNote.path == path)).first()
+        elif commit:
             out.created_id = brain.create_note(db, NoteIn(title=parsed.title, body=out.body, tags=out.tags)).id
     elif out.kind == "event":
         starts = datetime.combine(day, at or time.min, tzinfo=tz)

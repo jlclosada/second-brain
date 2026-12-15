@@ -8,6 +8,7 @@ import { Button, cx, IconButton, Loading } from "../components/ui";
 import { api } from "../lib/api";
 import { capitalize, dayFromIso, fmt, isoDay } from "../lib/dates";
 import { GoLink, Page, useGo } from "../lib/nav";
+import LibraryTabs from "../components/LibraryTabs";
 
 export default function JournalPage() {
   const { day: param } = useParams();
@@ -20,10 +21,11 @@ export default function JournalPage() {
 
   return (
     <Page>
+      <LibraryTabs />
       <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-muted">Diario</p>
-          <h1 className="text-[2rem] leading-tight font-semibold sm:text-[2.4rem]">{capitalize(fmt(day, "EEEE d 'de' MMMM yyyy"))}</h1>
+          <h1 className="text-[1.6rem] leading-tight font-semibold sm:text-[1.85rem]">{capitalize(fmt(day, "EEEE d 'de' MMMM yyyy"))}</h1>
         </div>
         <div className="flex items-center gap-1">
           <IconButton label="Día anterior" onClick={() => go(`/diario/${isoDay(addDays(day, -1))}`, "nav-back")}>
