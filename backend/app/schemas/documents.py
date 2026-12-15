@@ -33,6 +33,8 @@ class ItemOut(BaseModel):
     project_id: uuid.UUID | None = None
     created_at: datetime
     document: DocumentOut | None = None
+    # Dónde está el original en tu vault (Adjuntos/<categoría>/…), para abrirlo desde el Finder.
+    filed_to: str | None = None
 
 
 class ItemDetail(ItemOut):

@@ -86,6 +86,11 @@ class Item(Base):
         back_populates="item", uselist=False, cascade="all, delete-orphan"
     )
     project: Mapped["Project | None"] = relationship()  # noqa: F821
+
+    @property
+    def filed_to(self) -> str | None:
+        """Ruta del original dentro del vault (Adjuntos/…), visible en el Finder del Mac."""
+        return (self.entities or {}).get("filed_to")
     chunks: Mapped[list["Chunk"]] = relationship(
         back_populates="item", cascade="all, delete-orphan", order_by="Chunk.ord"
     )

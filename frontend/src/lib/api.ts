@@ -22,6 +22,8 @@ export type Item = {
   project_id: string | null;
   created_at: string;
   document: DocumentFile | null;
+  /** Ruta del original en tu vault (Adjuntos/<categoría>/…): está también en el Finder. */
+  filed_to?: string | null;
 };
 
 export type ItemDetail = Item & {

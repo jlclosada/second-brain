@@ -136,6 +136,50 @@ def test_downloads_are_classified_renamed_and_filed(client, brain_dirs, process_
     assert (v / "Adjuntos/_Duplicados/copia.txt").exists()
 
 
+def test_uploads_are_filed_in_the_vault_and_found_after_moving_in_finder(client, brain_dirs, upload, process_all):
+    v, _ = brain_dirs
+    doc = upload("scan_0032.txt", POLIZA)["created"][0]
+    process_all()
+
+    # Lo subido también acaba en Adjuntos/<categoría>/, visible en el Finder
+    item = client.get(f"/api/documents/{doc['id']}").json()
+    assert item["filed_to"] and item["filed_to"].startswith("Adjuntos/Vehículo/2024-03 ")
+    original = v / item["filed_to"]
+    assert original.is_file()
+    note = next((v / "03-Recursos/Documentos").glob("*.md")).read_text()
+    assert "subido a Jarvis" in note
+    # y no queda la carpeta vacía de la subida dentro de data/files
+    assert not (get_settings().files_dir / doc["id"]).exists()
+    listed = client.get("/api/documents").json()["items"][0]
+    assert listed["filed_to"] == item["filed_to"]
+
+    # Lo mueves y renombras en el Finder: Jarvis lo sigue encontrando por su contenido
+    moved = v / "Adjuntos/Coche/poliza-seat.txt"
+    moved.parent.mkdir(parents=True)
+    original.rename(moved)
+    r = client.get(f"/api/documents/{doc['id']}/file")
+    assert r.status_code == 200 and "MAPFRE" in r.text
+    assert client.get(f"/api/documents/{doc['id']}").json()["filed_to"] == "Adjuntos/Coche/poliza-seat.txt"
+
+    # Si desaparece de verdad, un 404 claro
+    moved.unlink()
+    assert client.get(f"/api/documents/{doc['id']}/file").status_code == 404
+
+
+def test_old_uploads_are_filed_when_the_vault_appears(client, brain_dirs, upload, process_all, monkeypatch):
+    v, _ = brain_dirs
+    monkeypatch.setattr(get_settings(), "vault_dir", None)
+    doc = upload("scan_0032.txt", POLIZA)["created"][0]
+    process_all()
+    assert client.get(f"/api/documents/{doc['id']}").json()["filed_to"] is None
+
+    monkeypatch.setattr(get_settings(), "vault_dir", v)
+    with SessionLocal() as db:
+        assert downloads.file_pending(db) == 1
+    process_all()
+    assert client.get(f"/api/documents/{doc['id']}").json()["filed_to"].startswith("Adjuntos/Vehículo/")
+
+
 def test_without_vault_downloads_are_left_alone(client, tmp_path, monkeypatch):
     dl = tmp_path / "Downloads"
     dl.mkdir()

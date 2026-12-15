@@ -15,6 +15,10 @@ y tus issues de GitHub, y actúa: apunta, agenda, archiva y te avisa.
   clasifica (y mira las fotos), le pone un nombre claro y lo mueve a `Adjuntos/<categoría>/` del vault
   con una nota en `03-Recursos/Documentos/` y un índice. Los duplicados van a `Adjuntos/_Duplicados`.
   Instaladores, comprimidos y vídeos se quedan donde están. Necesita la clave de Claude.
+- **Tus documentos, en el Finder.** Lo que subes a Jarvis también se archiva en `Adjuntos/<categoría>/`
+  del vault, así que lo abres con doble clic como cualquier archivo. Si lo mueves o renombras dentro de
+  `Adjuntos/`, Jarvis lo sigue encontrando. En el Mac, los botones «Abrir en el Mac» y «Mostrar en el
+  Finder» lo abren con su app de siempre (ver [Abrir documentos en el Mac](#abrir-documentos-en-el-mac)).
 
 ## Qué hace
 
@@ -113,6 +117,21 @@ y el worker. La primera vez que se procesa algo se descarga el modelo de búsque
 (unos 220 MB). Después funciona sin conexión salvo lo que usa Claude y la sincronización de calendarios.
 
 Para pararlo: `docker compose down`. Tus datos se quedan en los volúmenes y vuelven al arrancar.
+
+## Abrir documentos en el Mac
+
+Los originales están en tu vault, en `Adjuntos/<categoría>/`: búscalos en el Finder o con Spotlight.
+Para que los botones «Abrir en el Mac» y «Mostrar en el Finder» de Jarvis funcionen, instala una vez
+la mini app que los atiende:
+
+```bash
+./scripts/instalar-abrir-en-mac.sh
+```
+
+Es una app invisible en `~/Applications/Jarvis Abrir.app` que solo abre archivos de tu vault (nunca
+programas). La primera vez el navegador pregunta si quieres abrirla y macOS puede pedir permiso para
+la carpeta Documentos. Los documentos subidos antes de esta versión se archivan solos en el vault al
+arrancar el worker (o con `docker compose exec app python -m app.cli file-uploads`).
 
 ## Usarlo desde el móvil
 

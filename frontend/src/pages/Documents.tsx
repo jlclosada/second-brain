@@ -16,6 +16,7 @@ import {
   FileText,
   Files,
   FolderOpen,
+  FolderSearch,
   Hash,
   Loader2,
   Search,
@@ -33,6 +34,7 @@ import FilterMenu, { panelClass, triggerClass, usePopover, type FilterOption } f
 import { Badge, Button, cx, Empty, Stat } from "../components/ui";
 import { api, type Item } from "../lib/api";
 import { capitalize, dayFromIso, fmt, relativeDay } from "../lib/dates";
+import { macLink, MAC_HELP, onMac } from "../lib/mac";
 import { GoLink, Page, useGo } from "../lib/nav";
 
 // Tus papeles como en cualquier gestor documental: una tabla con todo, filtros por categoría,
@@ -259,6 +261,7 @@ function UploadButtons({ onDone }: { onDone: () => void }) {
 
 function Preview({ item, snippet, onClose, onTag }: { item: Item; snippet?: string; onClose: () => void; onTag: (t: string) => void }) {
   const mime = item.document?.mime ?? "";
+  const native = onMac && !!item.filed_to;
   const rows: [string, ReactNode][] = [
     ["Tipo", typeLabel(item) ?? "—"],
     ["Categoría", item.category ?? "—"],
@@ -266,6 +269,7 @@ function Preview({ item, snippet, onClose, onTag }: { item: Item; snippet?: stri
     ["Vence", <Expiry key="e" iso={item.expires_on} />],
     ["Estado", <Badge key="s" tone={STATUS[item.status].tone}>{STATUS[item.status].label}</Badge>],
     ["Archivo", <span key="f" className="break-all">{item.document?.filename ?? "—"}</span>],
+    ...(item.filed_to ? ([["En el vault", <span key="v" className="break-all text-muted">{item.filed_to.split("/").slice(0, -1).join(" › ")}</span>]] as [string, ReactNode][]) : []),
     ["Tamaño", `${bytes(item.document?.size)}${item.document?.pages ? ` · ${item.document.pages} pág.` : ""}`],
     ["Añadido", fmt(item.created_at, "d MMM yyyy, HH:mm")],
   ];
@@ -353,21 +357,41 @@ function Preview({ item, snippet, onClose, onTag }: { item: Item; snippet?: stri
         )}
       </div>
 
-      <footer className="grid grid-cols-[1fr_auto_auto] gap-2 border-t border-line px-5 py-3.5 pb-safe">
-        <GoLink to={`/documentos/${item.id}`} className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-line bg-raised px-3.5 text-sm font-medium hover:border-line-strong">
+      <footer className="flex gap-2 border-t border-line px-5 py-3.5 pb-safe">
+        <GoLink to={`/documentos/${item.id}`} className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg border border-line bg-raised px-3.5 text-sm font-medium hover:border-line-strong">
           <FolderOpen size={15} /> Ver ficha completa
         </GoLink>
-        <a href={api.fileUrl(item.id, true)} className="inline-flex size-10 items-center justify-center rounded-lg border border-line text-muted hover:text-ink" aria-label="Descargar" title="Descargar">
+        <a href={api.fileUrl(item.id, true)} className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-line text-muted hover:text-ink" aria-label="Descargar" title="Descargar">
           <Download size={16} />
         </a>
-        <a
-          href={api.fileUrl(item.id)}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-cobalt px-3.5 text-sm font-semibold text-paper hover:brightness-110"
-        >
-          Abrir <ArrowUpRight size={15} />
-        </a>
+        {native ? (
+          <>
+            <a
+              href={macLink("finder", item.filed_to!)}
+              className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-line text-muted hover:text-ink"
+              aria-label="Mostrar en el Finder"
+              title={`Mostrar en el Finder. ${MAC_HELP}`}
+            >
+              <FolderSearch size={16} />
+            </a>
+            <a
+              href={macLink("abrir", item.filed_to!)}
+              title={`Abrir con su app del Mac. ${MAC_HELP}`}
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-cobalt px-3.5 text-sm font-semibold text-paper hover:brightness-110"
+            >
+              Abrir en el Mac <ArrowUpRight size={15} />
+            </a>
+          </>
+        ) : (
+          <a
+            href={api.fileUrl(item.id)}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-cobalt px-3.5 text-sm font-semibold text-paper hover:brightness-110"
+          >
+            Abrir <ArrowUpRight size={15} />
+          </a>
+        )}
       </footer>
     </motion.aside>
   );
@@ -843,14 +867,24 @@ export default function DocumentsPage() {
                               >
                                 <Download size={15} />
                               </a>
+                              {onMac && item.filed_to && (
+                                <a
+                                  href={macLink("finder", item.filed_to)}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="flex size-8 items-center justify-center rounded-lg text-muted hover:bg-white/[0.07] hover:text-ink"
+                                  aria-label={`Mostrar ${item.title} en el Finder`}
+                                  title="Mostrar en el Finder"
+                                >
+                                  <FolderSearch size={15} />
+                                </a>
+                              )}
                               <a
-                                href={api.fileUrl(item.id)}
-                                target="_blank"
-                                rel="noreferrer"
+                                {...(onMac && item.filed_to
+                                  ? { href: macLink("abrir", item.filed_to), title: "Abrir en el Mac" }
+                                  : { href: api.fileUrl(item.id), target: "_blank", rel: "noreferrer", title: "Abrir" })}
                                 onClick={(e) => e.stopPropagation()}
                                 className="flex size-8 items-center justify-center rounded-lg text-muted hover:bg-white/[0.07] hover:text-ink"
                                 aria-label={`Abrir ${item.title}`}
-                                title="Abrir"
                               >
                                 <ArrowUpRight size={15} />
                               </a>
