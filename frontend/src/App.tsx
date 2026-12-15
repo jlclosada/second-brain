@@ -10,6 +10,7 @@ import JarvisPage from "./pages/Jarvis";
 
 // Jarvis carga al instante; el resto de secciones se descargan al abrirlas.
 const CalendarPage = lazy(() => import("./pages/Calendar"));
+const CoachPage = lazy(() => import("./pages/Coach"));
 const DocumentPage = lazy(() => import("./pages/DocumentDetail"));
 const DocumentsPage = lazy(() => import("./pages/Documents"));
 const InboxPage = lazy(() => import("./pages/Inbox"));
@@ -64,6 +65,7 @@ export default function App() {
           <Route path="/proyectos" element={<ProjectsPage />} />
           <Route path="/proyectos/:id" element={<ProjectPage />} />
           <Route path="/aprender" element={<LearningPage />} />
+          <Route path="/coach" element={<CoachPage />} />
           <Route path="/rutina/*" element={<RoutinePage />} />
           <Route path="/buscar" element={<SearchPage />} />
           <Route path="/asistente" element={<Navigate to="/" replace />} />

@@ -4,6 +4,7 @@ import {
   ArrowUp,
   Check,
   CalendarDays,
+  Compass,
   CheckSquare,
   ChevronRight,
   FolderSync,
@@ -39,6 +40,7 @@ import { TaskRow, TaskSheet } from "../components/TaskParts";
 import { colorVar, cx } from "../components/ui";
 import { api, streamChat, type CalEvent, type ChatAction, type PersonCard, type Task } from "../lib/api";
 import { ago, capitalize, fmt, time } from "../lib/dates";
+import CoachCard from "../components/life/CoachCard";
 import RoutineCard from "../components/life/RoutineCard";
 import { GoLink, Page } from "../lib/nav";
 import { readAloudPref, setReadAloudPref, useVoice } from "../lib/voice";
@@ -783,6 +785,10 @@ export default function JarvisPage() {
 
           <Card title="Rutina" icon={<Target size={15} />} className="md:col-span-6" i={2} action={<SeeAll to="/rutina" label="Abrir" />}>
             <RoutineCard />
+          </Card>
+
+          <Card title="Coach" icon={<Compass size={15} />} className="md:col-span-6" i={3} action={<SeeAll to="/coach" label="Abrir" />}>
+            <CoachCard />
           </Card>
 
           <Card

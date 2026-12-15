@@ -82,6 +82,20 @@ suma al tema); lo que aprendes cada día, dudas para preguntar al equipo, concep
 repetición espaciada (tarjetas: otra vez, difícil, bien, fácil) y el plan 30/60/90 desde el día que empiezas.
 Jarvis lo usa para proponerte qué estudiar en los huecos y apunta lo que le cuentes.
 
+**Coach (`/coach`).** Jarvis como entrenador personal:
+- **Check-in de la mañana**: energía, ánimo, tus 3 prioridades y una intención. Claude lo cruza con tu agenda,
+  tus huecos, tus hábitos y tus retos y te devuelve el foco del día y un plan con horas.
+- **Check-in de la noche**: lo que salió bien, lo que se torció, agradecimiento y lo primero de mañana. Jarvis lo
+  cruza con tus números del día y te deja un ajuste para mañana.
+- **Retos 2027**: por días de un hábito, horas de una categoría de la bitácora, contador o hitos. Avanzan solos
+  con lo que ya apuntas; ves si vas por delante o por detrás (la marca es dónde tocaría ir hoy) y cuánto te falta
+  por semana.
+- **Revisiones** semanal (domingo) y mensual (último día): cumplimiento frente al periodo anterior, hábitos,
+  horas, sueño, energía, retos y aprendizaje; Claude escribe lo mejor, lo que mejorar y el foco siguiente, y la
+  rehace con lo que tú le cuentes.
+- Avisos: check-in al levantarte y hora y media antes de acostarte (si no lo has hecho) y aviso cuando la
+  revisión está lista. Jarvis también lo hace hablando: «hoy he leído otro libro», «¿cómo ha ido la semana?».
+
 **Notas y diario.** Notas en Markdown con enlaces `[[Otra nota]]` (con autocompletado) y la lista
 de notas que te mencionan. Una entrada de diario por día que se guarda sola.
 
