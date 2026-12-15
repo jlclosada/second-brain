@@ -26,10 +26,8 @@ def send(body: ChatIn, db: Session = Depends(get_db)):
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from None
     except anthropic.RateLimitError:
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Claude está saturado; prueba en un minuto.") from None
-    except anthropic.APIStatusError as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Claude respondió con un error ({exc.status_code}).") from None
-    except anthropic.APIConnectionError:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "No hay conexión con Claude.") from None
+    except (anthropic.APIStatusError, anthropic.APIConnectionError) as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, _friendly(exc)) from None
     return ChatOut(conversation_id=conv.id, reply=reply)
 
 
@@ -39,10 +37,19 @@ log = logging.getLogger(__name__)
 def _friendly(exc: Exception) -> str:
     if isinstance(exc, AssistantUnavailable):
         return str(exc)
+    if isinstance(exc, anthropic.APIError):
+        log.warning("Claude devolvió un error: %r", exc)
+    if isinstance(exc, anthropic.AuthenticationError):
+        return ("La clave de la API de Anthropic no es válida o está revocada. Crea una nueva en "
+                "console.anthropic.com, ponla en ANTHROPIC_API_KEY (.env) y reinicia: docker compose up -d app worker.")
+    if isinstance(exc, anthropic.PermissionDeniedError):
+        return "La clave de la API de Anthropic no tiene permiso para este modelo o la cuenta no tiene saldo."
+    if isinstance(exc, anthropic.NotFoundError):
+        return "El modelo configurado en CHAT_MODEL no existe. Revisa .env."
     if isinstance(exc, anthropic.RateLimitError):
         return "Claude está saturado; prueba en un minuto."
     if isinstance(exc, anthropic.APIStatusError):
-        return f"Claude respondió con un error ({exc.status_code})."
+        return f"Claude respondió con un error ({exc.status_code}): {getattr(exc, 'message', '')}".strip()
     if isinstance(exc, anthropic.APIConnectionError):
         return "No hay conexión con Claude."
     log.exception("Fallo en el asistente")
