@@ -228,3 +228,32 @@ export const HABIT_TEMPLATES: (HabitInput & { name: string })[] = [
   { name: "Beber agua", icon: "glass-water", color: "teal", kind: "count", target: 8, unit: "vasos", area: "Salud" },
   { name: "Planificar el día", icon: "pen-line", color: "cobalt", kind: "check", time_of_day: "morning", area: "Organización" },
 ];
+
+// ── Huecos libres ─────────────────────────────────────────────────────────
+
+export type Suggestion = {
+  kind: "habit" | "task" | "focus" | "rest" | "social";
+  title: string;
+  minutes: number;
+  reason: string;
+  category: CategoryKey | null;
+  habit_id: string | null;
+  task_id: string | null;
+};
+
+export type Gap = { start: string; end: string; minutes: number; context: "work" | "free"; now: boolean; suggestions: Suggestion[] };
+
+export type GapsView = {
+  date: string;
+  window: { start: string; end: string };
+  work: [string, string] | null;
+  free_minutes: number;
+  gaps: Gap[];
+  prefs: LifePrefs & { work_days: number[]; work_start: string; work_end: string; gap_alerts: boolean; min_gap_minutes: number };
+};
+
+export const planApi = {
+  gaps: (day?: string) => request<GapsView>(`/api/plan/gaps${qs({ day })}`),
+  block: (body: { title: string; starts_at: string; ends_at: string; habit_id?: string | null; task_id?: string | null }) =>
+    request<unknown>("/api/plan/block", send("POST", body)),
+};

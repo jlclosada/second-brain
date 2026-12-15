@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { time, toLocalInput } from "../../lib/dates";
-import { CATEGORIES, CATEGORY, duration, lifeApi, type CategoryKey, type DayView, type TimeEntry } from "../../lib/life";
+import { CATEGORIES, CATEGORY, duration, lifeApi, type CategoryKey, type DayView, type Gap, type TimeEntry } from "../../lib/life";
 import { Button, cx, Field, Input, Sheet, Textarea } from "../ui";
 import { useLifeRefresh } from "./HabitParts";
 
@@ -152,7 +152,7 @@ export function TimerPanel({ view, compact }: { view: DayView; compact?: boolean
 }
 
 /** El día de 0 a 24 h en una franja: lo apuntado en color y la agenda en contorno. */
-export function DayStrip({ view }: { view: DayView }) {
+export function DayStrip({ view, gaps = [] }: { view: DayView; gaps?: Gap[] }) {
   const now = useNow(60_000);
   const dayStart = new Date(`${view.date}T00:00:00`).getTime();
   const span = 24 * 3600_000;
@@ -164,6 +164,14 @@ export function DayStrip({ view }: { view: DayView }) {
       <div className="relative h-12 overflow-hidden rounded-xl bg-sunken ring-1 ring-line ring-inset">
         {[6, 12, 18].map((h) => (
           <span key={h} className="absolute inset-y-0 w-px bg-line" style={{ left: `${(h / 24) * 100}%` }} />
+        ))}
+        {gaps.map((g) => (
+          <span
+            key={g.start}
+            title={`Libre ${time(g.start)}–${time(g.end)}`}
+            className="gap-hatch absolute inset-y-0"
+            style={{ left: `${pos(g.start)}%`, width: `${pos(g.end) - pos(g.start)}%` }}
+          />
         ))}
         {view.events
           .filter((e) => !e.all_day)
@@ -189,7 +197,7 @@ export function DayStrip({ view }: { view: DayView }) {
         })}
         {nowPos !== null && <span className="absolute inset-y-0 w-0.5 bg-ochre" style={{ left: `${nowPos}%` }} aria-label="Ahora" />}
       </div>
-      <div className="mt-1 flex justify-between text-[0.68rem] text-faint tabular mono">
+      <div className="mt-1 flex justify-between text-[0.68rem] text-faint tabular mono" aria-hidden>
         <span>00</span>
         <span>06</span>
         <span>12</span>

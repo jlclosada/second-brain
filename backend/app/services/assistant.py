@@ -61,6 +61,8 @@ Cómo trabajas:
   con marcar_habito y, si da horas, apúntalo también con apuntar_tiempo. «Me voy a la cama» = empezar_actividad
   con sueno; «me he levantado» = parar_actividad. Si pregunta cómo va, mira rutina_de_hoy o metricas y responde
   con números concretos (porcentaje, racha, horas) y un consejo breve y accionable, sin sermones.
+- Huecos: si pregunta qué hacer ahora, si le da tiempo a algo o cómo organizar el día, mira huecos_libres y
+  propón una opción concreta por hueco (con hora). Si dice que sí, resérvalo con crear_evento.
 - Si no encuentras algo, dilo y sugiere qué podría faltar. No inventes fechas, importes ni nombres."""
 
 
@@ -184,6 +186,11 @@ TOOLS = [
     _tool("parar_actividad", "Para lo que está en marcha en la bitácora («ya he terminado», «me he levantado»). "
           "valoracion 1-5 opcional.",
           {"valoracion": {"type": "integer"}, "nota": _S, "hace_minutos": {"type": "integer"}}, [], strict=False),
+    _tool("huecos_libres", "Huecos libres que le quedan (hoy desde ahora, u otro día AAAA-MM-DD) según su agenda, su "
+          "horario de trabajo y su hora de acostarse, con qué hacer en cada uno (hábitos pendientes, tareas que vencen, "
+          "foco, descanso). Úsala cuando pregunte qué hacer ahora, si tiene tiempo para algo o para planificar el día. "
+          "Para reservar un hueco, crea un evento con crear_evento.",
+          {"fecha": _S}, [], strict=False),
     _tool("metricas", "Métricas de cumplimiento: hábitos (porcentaje, rachas), sueño (media, hora de acostarse) y "
           "horas por categoría. rango: week, month, quarter o year (el que contiene hoy), o desde/hasta AAAA-MM-DD.",
           {"rango": _S, "desde": _S, "hasta": _S}, [], strict=False),
@@ -565,6 +572,22 @@ class Toolbox:
         self.actions.append(ChatAction(tool="parar_actividad", link="/rutina",
                                        summary=f"Paró «{label}» ({out['minutes'] // 60} h {out['minutes'] % 60} min)"))
         return {"ok": True, "minutos": out["minutes"], "categoria": entry.category}
+
+    def t_huecos_libres(self, fecha: str | None = None) -> dict:
+        from app.services import planner
+
+        day = date.fromisoformat(fecha) if fecha else life.today()
+        data = planner.gaps_with_suggestions(self.db, day)
+        self.actions.append(ChatAction(tool="huecos_libres", link="/rutina",
+                                       summary=f"Miró tus huecos: {len(data['gaps'])} libres ({data['free_minutes'] // 60} h "
+                                               f"{data['free_minutes'] % 60} min)"))
+        return {
+            "fecha": str(day), "minutos_libres": data["free_minutes"],
+            "huecos": [{"desde": _fmt_dt(g["start"])[11:], "hasta": _fmt_dt(g["end"])[11:], "minutos": g["minutes"],
+                        "ahora": g["now"], "en_horario_de_trabajo": g["context"] == "work",
+                        "sugerencias": [{"que": s["title"], "minutos": s["minutes"], "por_que": s["reason"]}
+                                        for s in g["suggestions"]]} for g in data["gaps"]],
+        }
 
     def t_metricas(self, rango: str | None = None, desde: str | None = None, hasta: str | None = None) -> dict:
         from app.routers.life import metrics

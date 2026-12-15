@@ -20,7 +20,9 @@ SCHEDULER_LOCK = 727275
 # Un aviso que llega con más retraso que esto ya no se envía (p. ej. el PC estaba apagado).
 LATE_LIMIT = timedelta(minutes=30)
 DEFAULT_PREFS = {"default_event_reminder": 15, "briefing_hour": 8, "expiry_warning_days": [30, 7, 1, 0],
-                 "bedtime_target": "23:30", "wake_target": "07:30", "sleep_hours_target": 7.5}
+                 "bedtime_target": "23:30", "wake_target": "07:30", "sleep_hours_target": 7.5,
+                 "work_days": [0, 1, 2, 3, 4], "work_start": "09:00", "work_end": "18:00", "gap_alerts": True,
+                 "min_gap_minutes": 25}
 
 
 def prefs(db: Session) -> dict:
@@ -147,6 +149,33 @@ def bedtime_nudge(db: Session, now: datetime, p: dict) -> None:
            url="/rutina", key=f"bedtime:{bedtime.date().isoformat()}")
 
 
+def gap_alerts(db: Session, now: datetime, p: dict) -> None:
+    """Cuando empieza un hueco libre de al menos media hora, Jarvis te dice qué hacer en él."""
+    if not p.get("gap_alerts", True):
+        return
+    from app.services import life, planner
+
+    if life.running(db) is not None:
+        return  # estás con algo: no molestar
+    local = now.astimezone(get_settings().tz)
+    gaps, _ = planner.find_gaps(db, local.date(), now, clip=False)
+    current = next((g for g in gaps if local - timedelta(minutes=10) <= g.start <= local + timedelta(minutes=2)
+                    and (g.end - local) >= timedelta(minutes=30)), None)
+    if current is None:
+        return
+    planner.recommend(db, [current], local.date(), local)
+    if not current.suggestions:
+        return
+    first = current.suggestions[0]
+    others = ", ".join(s.title for s in current.suggestions[1:3])
+    until = current.end.strftime("%H:%M")
+    left = int((current.end - local).total_seconds() // 60)
+    length = f"{left // 60} h {left % 60:02d}" if left >= 60 else f"{left} min"
+    body = f"{first.title} ({first.minutes} min). {first.reason}." + (f" También: {others}." if others else "")
+    notify(db, kind="gap", title=f"Tienes {length} libres hasta las {until}", body=body, url="/rutina",
+           key=f"gap:{current.start.isoformat()}")
+
+
 def calendar_sync(db: Session, now: datetime) -> None:
     every = timedelta(minutes=get_settings().calendar_sync_minutes)
     for cal in db.scalars(select(Calendar).where(Calendar.source == "ics", Calendar.enabled.is_(True))):
@@ -189,6 +218,7 @@ def tick(db: Session, now: datetime | None = None) -> None:
         lambda: task_alerts(db, now),
         lambda: morning(db, now, p),
         lambda: bedtime_nudge(db, now, p),
+        lambda: gap_alerts(db, now, p),
         lambda: calendar_sync(db, now),
         lambda: integrations_sync(db, now),
         lambda: memory_sync(db, now),

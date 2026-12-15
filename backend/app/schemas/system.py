@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class LoginRequest(BaseModel):
@@ -63,6 +63,19 @@ class PrefsUpdate(BaseModel):
     bedtime_target: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     wake_target: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     sleep_hours_target: float | None = Field(default=None, ge=4, le=12)
+    # Horario de trabajo (para clasificar los huecos) y avisos de huecos libres.
+    work_days: list[int] | None = Field(default=None, max_length=7)
+    work_start: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    work_end: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    gap_alerts: bool | None = None
+    min_gap_minutes: int | None = Field(default=None, ge=15, le=240)
+
+    @field_validator("work_days")
+    @classmethod
+    def _days(cls, v: list[int] | None):
+        if v is not None and any(d < 0 or d > 6 for d in v):
+            raise ValueError("Días de la semana de 0 (lunes) a 6 (domingo)")
+        return sorted(set(v)) if v is not None else v
 
 
 class NotificationOut(BaseModel):

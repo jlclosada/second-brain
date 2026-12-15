@@ -1,18 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { addDays, addMonths, addWeeks, addYears, parseISO } from "date-fns";
-import { Activity, BedDouble, CalendarRange, ChevronLeft, ChevronRight, Clock, Flame, ListChecks, Moon, Plus, Sparkles, Target, TrendingDown, TrendingUp } from "lucide-react";
+import { Activity, BedDouble, CalendarRange, ChevronLeft, ChevronRight, Clock, Flame, Hourglass, ListChecks, Moon, Plus, Sparkles, Target, TrendingDown, TrendingUp } from "lucide-react";
 import { motion } from "motion/react";
 import { useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { toast } from "sonner";
 
 import { CategoryStack, ScoreColumns, ScoreRing, SleepBars, WeekStrip, YearHeatmap } from "../components/life/Charts";
+import { GapsPanel, useGaps } from "../components/life/GapsPanel";
 import { HabitRow, HabitSheet, HabitSummary, useLifeRefresh } from "../components/life/HabitParts";
 import { AddEntryButton, DayStrip, EntryList, EntrySheet, TimerPanel } from "../components/life/TimeParts";
 import { Button, colorVar, cx, Empty, Field, Input, Loading, PageHeader, Segmented, Stat } from "../components/ui";
 import { api } from "../lib/api";
 import { capitalize, fmt, isoDay, time } from "../lib/dates";
-import { CATEGORY, duration, HABIT_TEMPLATES, habitIcon, lifeApi, pct, type DayView, type Habit, type MetricsRange, type TimeEntry } from "../lib/life";
+import { CATEGORY, duration, HABIT_TEMPLATES, habitIcon, lifeApi, pct, WEEKDAYS, type DayView, type Habit, type MetricsRange, type TimeEntry } from "../lib/life";
 import { Page } from "../lib/nav";
 
 type Tab = "hoy" | "metricas" | "habitos";
@@ -73,6 +74,7 @@ function TodayTab() {
   const today = isoDay(new Date());
   const view = useQuery({ queryKey: ["life", "day", day], queryFn: () => lifeApi.day(day === today ? undefined : day), refetchInterval: day === today ? 60_000 : false });
   const week = useQuery({ queryKey: ["life", "metrics", "week", day], queryFn: () => lifeApi.metrics("week", day) });
+  const gaps = useGaps();
   const [habit, setHabit] = useState<Habit | null>(null);
   const [habitOpen, setHabitOpen] = useState(false);
   const [entry, setEntry] = useState<TimeEntry | null>(null);
@@ -103,7 +105,7 @@ function TodayTab() {
       {!v ? (
         <Loading />
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
           <Panel
             title="Hábitos"
             icon={<ListChecks size={15} />}
@@ -162,6 +164,11 @@ function TodayTab() {
                 <TimerPanel view={v} />
               </Panel>
             )}
+            {v.is_today && gaps.data && (
+              <Panel title="Huecos libres" icon={<Hourglass size={15} />} i={2}>
+                <GapsPanel data={gaps.data} habits={Object.fromEntries(v.habits.map((h) => [h.id, h.icon]))} limit={4} />
+              </Panel>
+            )}
             <Panel title="Anoche" icon={<Moon size={15} />} i={2}>
               <NightCard view={v} />
             </Panel>
@@ -190,7 +197,7 @@ function TodayTab() {
               />
             }
           >
-            <DayStrip view={v} />
+            <DayStrip view={v} gaps={v.is_today ? gaps.data?.gaps : undefined} />
             <div className="mt-4">
               <EntryList
                 view={v}
@@ -518,45 +525,87 @@ function HabitsTab() {
           <Templates />
         )}
       </Panel>
-      <Panel title="Objetivos de sueño" icon={<Moon size={15} />}>
-        <SleepGoals />
+      <Panel title="Tu horario" icon={<Moon size={15} />}>
+        <ScheduleGoals />
       </Panel>
       <HabitSheet habit={habit} open={open} onClose={() => setOpen(false)} />
     </div>
   );
 }
 
-function SleepGoals() {
+type Schedule = { bedtime_target: string; wake_target: string; sleep_hours_target: number; work_days: number[]; work_start: string; work_end: string; gap_alerts: boolean; min_gap_minutes: number };
+
+function ScheduleGoals() {
   const qc = useQueryClient();
   const me = useQuery({ queryKey: ["me"], queryFn: api.me });
   const p = me.data?.prefs;
-  const [form, setForm] = useState<{ bedtime_target: string; wake_target: string; sleep_hours_target: number } | null>(null);
-  const value = form ?? { bedtime_target: p?.bedtime_target ?? "23:30", wake_target: p?.wake_target ?? "07:30", sleep_hours_target: p?.sleep_hours_target ?? 7.5 };
+  const [form, setForm] = useState<Schedule | null>(null);
+  const value: Schedule = form ?? {
+    bedtime_target: p?.bedtime_target ?? "23:30",
+    wake_target: p?.wake_target ?? "07:30",
+    sleep_hours_target: p?.sleep_hours_target ?? 7.5,
+    work_days: p?.work_days ?? [0, 1, 2, 3, 4],
+    work_start: p?.work_start ?? "09:00",
+    work_end: p?.work_end ?? "18:00",
+    gap_alerts: p?.gap_alerts ?? true,
+    min_gap_minutes: p?.min_gap_minutes ?? 25,
+  };
+  const set = (patch: Partial<Schedule>) => setForm({ ...value, ...patch });
   const save = useMutation({
     mutationFn: () => api.prefs(value),
     onSuccess: (data) => {
       qc.setQueryData(["me"], data);
       qc.invalidateQueries({ queryKey: ["life"] });
       setForm(null);
-      toast.success("Objetivos guardados");
+      toast.success("Horario guardado");
     },
     onError: (e: Error) => toast.error(e.message),
   });
   if (!p) return <Loading />;
   return (
     <form
-      className="flex flex-col gap-3"
+      className="flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate();
       }}
     >
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Acostarme a las">{(id) => <Input id={id} type="time" value={value.bedtime_target} onChange={(e) => setForm({ ...value, bedtime_target: e.target.value })} />}</Field>
-        <Field label="Levantarme a las">{(id) => <Input id={id} type="time" value={value.wake_target} onChange={(e) => setForm({ ...value, wake_target: e.target.value })} />}</Field>
+        <Field label="Me levanto a las">{(id) => <Input id={id} type="time" value={value.wake_target} onChange={(e) => set({ wake_target: e.target.value })} />}</Field>
+        <Field label="Me acuesto a las">{(id) => <Input id={id} type="time" value={value.bedtime_target} onChange={(e) => set({ bedtime_target: e.target.value })} />}</Field>
       </div>
       <Field label="Horas de sueño" hint="Media hora antes de acostarte, Jarvis te avisa en el móvil.">
-        {(id) => <Input id={id} type="number" step={0.25} min={4} max={12} value={value.sleep_hours_target} onChange={(e) => setForm({ ...value, sleep_hours_target: Number(e.target.value) })} />}
+        {(id) => <Input id={id} type="number" step={0.25} min={4} max={12} value={value.sleep_hours_target} onChange={(e) => set({ sleep_hours_target: Number(e.target.value) })} />}
+      </Field>
+      <div>
+        <p className="mb-1.5 text-sm font-medium text-muted">Días de trabajo</p>
+        <div className="flex gap-1.5">
+          {WEEKDAYS.map((d, i) => (
+            <button
+              key={d}
+              type="button"
+              aria-pressed={value.work_days.includes(i)}
+              onClick={() => set({ work_days: value.work_days.includes(i) ? value.work_days.filter((x) => x !== i) : [...value.work_days, i].sort() })}
+              className={cx("h-9 flex-1 rounded-lg border text-sm", value.work_days.includes(i) ? "border-cobalt bg-cobalt-soft" : "border-line text-faint")}
+            >
+              {d}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Entro a trabajar">{(id) => <Input id={id} type="time" value={value.work_start} onChange={(e) => set({ work_start: e.target.value })} />}</Field>
+        <Field label="Salgo">{(id) => <Input id={id} type="time" value={value.work_end} onChange={(e) => set({ work_end: e.target.value })} />}</Field>
+      </div>
+      <label className="flex items-start gap-3 rounded-xl border border-line p-3">
+        <input type="checkbox" className="mt-1 accent-[var(--cobalt)]" checked={value.gap_alerts} onChange={(e) => set({ gap_alerts: e.target.checked })} />
+        <span className="text-sm">
+          <span className="block font-medium">Avisarme cuando empiece un hueco libre</span>
+          <span className="text-muted">Con lo mejor que puedes hacer en ese rato. Nunca si tienes algo en marcha.</span>
+        </span>
+      </label>
+      <Field label="Hueco mínimo (minutos)">
+        {(id) => <Input id={id} type="number" min={15} max={240} step={5} value={value.min_gap_minutes} onChange={(e) => set({ min_gap_minutes: Number(e.target.value) })} />}
       </Field>
       <div>
         <Button type="submit" variant="primary" disabled={!form || save.isPending}>

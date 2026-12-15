@@ -224,6 +224,11 @@ export type Me = {
     bedtime_target?: string;
     wake_target?: string;
     sleep_hours_target?: number;
+    work_days?: number[];
+    work_start?: string;
+    work_end?: string;
+    gap_alerts?: boolean;
+    min_gap_minutes?: number;
   };
 };
 export type SessionInfo = { id: string; created_at: string; last_seen_at: string; ip: string | null; user_agent: string | null; current: boolean };

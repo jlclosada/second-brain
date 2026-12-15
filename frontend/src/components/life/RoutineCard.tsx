@@ -3,12 +3,14 @@ import { Link } from "react-router-dom";
 
 import { lifeApi } from "../../lib/life";
 import { ScoreRing } from "./Charts";
+import { NextGapLine, useGaps } from "./GapsPanel";
 import { HabitRow } from "./HabitParts";
 import { TimerPanel } from "./TimeParts";
 
 /** Rutina en la portada: cómo va el día, lo que falta por marcar y el cronómetro. */
 export default function RoutineCard() {
   const view = useQuery({ queryKey: ["life", "day", "today"], queryFn: () => lifeApi.day(), refetchInterval: 60_000 });
+  const gaps = useGaps();
   const v = view.data;
   if (!v) return null;
   if (!v.habits.length) {
@@ -41,7 +43,10 @@ export default function RoutineCard() {
           )}
         </div>
       </div>
-      <TimerPanel view={v} compact />
+      <div className="flex min-w-0 flex-col gap-3">
+        {gaps.data && <NextGapLine data={gaps.data} />}
+        <TimerPanel view={v} compact />
+      </div>
     </div>
   );
 }
