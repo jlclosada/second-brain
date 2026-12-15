@@ -163,7 +163,19 @@ def gap_alerts(db: Session, now: datetime, p: dict) -> None:
                     and (g.end - local) >= timedelta(minutes=30)), None)
     if current is None:
         return
-    planner.recommend(db, [current], local.date(), local)
+    planner.recommend(db, gaps, local.date(), local)
+    # Lo que proponer lo decide Claude (si hay clave); si no responde, las reglas.
+    from app.services import coach
+
+    live, _ = planner.find_gaps(db, local.date(), now)
+    headline = None
+    if live and live[0].end == current.end:
+        live[0].suggestions = current.suggestions
+        _, plan = coach.plan_for(db, live, local.date(), local, wait=True)
+        if plan:
+            coach.apply(live, plan)
+            current.suggestions = live[0].suggestions
+            headline = plan.get("headline")
     if not current.suggestions:
         return
     first = current.suggestions[0]
@@ -171,7 +183,7 @@ def gap_alerts(db: Session, now: datetime, p: dict) -> None:
     until = current.end.strftime("%H:%M")
     left = int((current.end - local).total_seconds() // 60)
     length = f"{left // 60} h {left % 60:02d}" if left >= 60 else f"{left} min"
-    body = f"{first.title} ({first.minutes} min). {first.reason}." + (f" También: {others}." if others else "")
+    body = headline or (f"{first.title} ({first.minutes} min). {first.reason}." + (f" También: {others}." if others else ""))
     notify(db, kind="gap", title=f"Tienes {length} libres hasta las {until}", body=body, url="/rutina",
            key=f"gap:{current.start.isoformat()}")
 

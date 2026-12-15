@@ -69,6 +69,10 @@ class PrefsUpdate(BaseModel):
     work_end: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     gap_alerts: bool | None = None
     min_gap_minutes: int | None = Field(default=None, ge=15, le=240)
+    # Día que empiezas en el nuevo trabajo (plan 30/60/90). "" para quitarlo.
+    job_start_date: str | None = Field(default=None, pattern=r"^(\d{4}-\d{2}-\d{2})?$")
+    # Tus objetivos y retos (texto libre): Jarvis los usa para decidir qué proponerte.
+    goals_text: str | None = Field(default=None, max_length=4000)
 
     @field_validator("work_days")
     @classmethod
@@ -76,6 +80,15 @@ class PrefsUpdate(BaseModel):
         if v is not None and any(d < 0 or d > 6 for d in v):
             raise ValueError("Días de la semana de 0 (lunes) a 6 (domingo)")
         return sorted(set(v)) if v is not None else v
+
+    @field_validator("job_start_date")
+    @classmethod
+    def _job_start(cls, v: str | None):
+        if v:
+            from datetime import date
+
+            date.fromisoformat(v)
+        return v
 
 
 class NotificationOut(BaseModel):

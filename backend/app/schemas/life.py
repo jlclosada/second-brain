@@ -86,6 +86,7 @@ class TimeEntryIn(BaseModel):
     ended_at: datetime | None = None
     note: str | None = Field(default=None, max_length=2000)
     rating: int | None = Field(default=None, ge=1, le=5)
+    topic_id: uuid.UUID | None = None
 
     @field_validator("started_at", "ended_at")
     @classmethod
@@ -102,6 +103,7 @@ class TimeEntryUpdate(BaseModel):
     ended_at: datetime | None = None
     note: str | None = Field(default=None, max_length=2000)
     rating: int | None = Field(default=None, ge=1, le=5)
+    topic_id: uuid.UUID | None = None
 
 
 class TimerStart(BaseModel):
@@ -109,6 +111,7 @@ class TimerStart(BaseModel):
     title: str | None = Field(default=None, max_length=200)
     # Si empezaste hace un rato y se te olvidó darle: «empecé hace 20 minutos».
     minutes_ago: int = Field(default=0, ge=0, le=12 * 60)
+    topic_id: uuid.UUID | None = None
 
 
 class TimerStop(BaseModel):
@@ -128,3 +131,4 @@ class TimeEntryOut(BaseModel):
     rating: int | None
     source: str
     running: bool
+    topic_id: uuid.UUID | None = None

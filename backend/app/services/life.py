@@ -312,7 +312,8 @@ def _overlaps(db: Session, start: datetime, end: datetime | None, exclude: uuid.
 
 def add_entry(db: Session, *, category: str, started_at: datetime, ended_at: datetime | None,
               title: str | None = None, note: str | None = None, rating: int | None = None,
-              source: str = "manual", entry: TimeEntry | None = None) -> TimeEntry:
+              source: str = "manual", entry: TimeEntry | None = None,
+              topic_id: uuid.UUID | None = None) -> TimeEntry:
     _check_category(category)
     now = datetime.now(UTC)
     if started_at > now + timedelta(minutes=1):
@@ -335,6 +336,7 @@ def add_entry(db: Session, *, category: str, started_at: datetime, ended_at: dat
     entry.ended_at = ended_at
     entry.note = (note or "").strip() or None
     entry.rating = rating
+    entry.topic_id = topic_id if category == "aprendizaje" else None
     db.commit()
     return entry
 
@@ -347,7 +349,7 @@ def _clash_message(other: TimeEntry) -> str:
 
 
 def start_timer(db: Session, category: str, title: str | None = None, at: datetime | None = None,
-                source: str = "timer") -> tuple[TimeEntry, TimeEntry | None]:
+                source: str = "timer", topic_id: uuid.UUID | None = None) -> tuple[TimeEntry, TimeEntry | None]:
     """Empieza algo nuevo y para lo que estuviera en marcha. Devuelve (nuevo, parado)."""
     _check_category(category)
     at = at or datetime.now(UTC)
@@ -360,7 +362,7 @@ def start_timer(db: Session, category: str, title: str | None = None, at: dateti
     elif last := db.scalar(select(TimeEntry).where(TimeEntry.ended_at > at).limit(1)):
         raise LifeError(_clash_message(last))
     entry = TimeEntry(category=category, title=(title or "").strip() or None, started_at=at, ended_at=None,
-                      source=source)
+                      source=source, topic_id=topic_id if category == "aprendizaje" else None)
     db.add(entry)
     db.commit()
     return entry, stopped
@@ -389,6 +391,7 @@ def entry_out(entry: TimeEntry) -> dict:
         "id": entry.id, "category": entry.category, "title": entry.title, "started_at": entry.started_at,
         "ended_at": entry.ended_at, "minutes": round((end - entry.started_at).total_seconds() / 60),
         "note": entry.note, "rating": entry.rating, "source": entry.source, "running": entry.ended_at is None,
+        "topic_id": entry.topic_id,
     }
 
 

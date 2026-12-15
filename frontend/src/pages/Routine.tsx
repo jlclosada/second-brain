@@ -10,7 +10,7 @@ import { CategoryStack, ScoreColumns, ScoreRing, SleepBars, WeekStrip, YearHeatm
 import { GapsPanel, useGaps } from "../components/life/GapsPanel";
 import { HabitRow, HabitSheet, HabitSummary, useLifeRefresh } from "../components/life/HabitParts";
 import { AddEntryButton, DayStrip, EntryList, EntrySheet, TimerPanel } from "../components/life/TimeParts";
-import { Button, colorVar, cx, Empty, Field, Input, Loading, PageHeader, Segmented, Stat } from "../components/ui";
+import { Button, colorVar, cx, Empty, Field, Input, Loading, PageHeader, Segmented, Stat, Textarea } from "../components/ui";
 import { api } from "../lib/api";
 import { capitalize, fmt, isoDay, time } from "../lib/dates";
 import { CATEGORY, duration, HABIT_TEMPLATES, habitIcon, lifeApi, pct, WEEKDAYS, type DayView, type Habit, type MetricsRange, type TimeEntry } from "../lib/life";
@@ -525,7 +525,7 @@ function HabitsTab() {
           <Templates />
         )}
       </Panel>
-      <Panel title="Tu horario" icon={<Moon size={15} />}>
+      <Panel title="Objetivos y horario" icon={<Target size={15} />}>
         <ScheduleGoals />
       </Panel>
       <HabitSheet habit={habit} open={open} onClose={() => setOpen(false)} />
@@ -533,7 +533,7 @@ function HabitsTab() {
   );
 }
 
-type Schedule = { bedtime_target: string; wake_target: string; sleep_hours_target: number; work_days: number[]; work_start: string; work_end: string; gap_alerts: boolean; min_gap_minutes: number };
+type Schedule = { goals_text: string; bedtime_target: string; wake_target: string; sleep_hours_target: number; work_days: number[]; work_start: string; work_end: string; gap_alerts: boolean; min_gap_minutes: number };
 
 function ScheduleGoals() {
   const qc = useQueryClient();
@@ -541,6 +541,7 @@ function ScheduleGoals() {
   const p = me.data?.prefs;
   const [form, setForm] = useState<Schedule | null>(null);
   const value: Schedule = form ?? {
+    goals_text: p?.goals_text ?? "",
     bedtime_target: p?.bedtime_target ?? "23:30",
     wake_target: p?.wake_target ?? "07:30",
     sleep_hours_target: p?.sleep_hours_target ?? 7.5,
@@ -570,6 +571,18 @@ function ScheduleGoals() {
         save.mutate();
       }}
     >
+      <Field label="Tus objetivos y retos de 2027" hint="Jarvis los tiene en cuenta para decidir qué proponerte en cada hueco libre.">
+        {(id) => (
+          <Textarea
+            id={id}
+            rows={5}
+            maxLength={4000}
+            value={value.goals_text}
+            onChange={(e) => set({ goals_text: e.target.value })}
+            placeholder={"Correr una media maratón en octubre\nLeer 24 libros\nSer autónomo en el nuevo trabajo en 90 días\nVer a mis amigos al menos dos veces por semana"}
+          />
+        )}
+      </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Me levanto a las">{(id) => <Input id={id} type="time" value={value.wake_target} onChange={(e) => set({ wake_target: e.target.value })} />}</Field>
         <Field label="Me acuesto a las">{(id) => <Input id={id} type="time" value={value.bedtime_target} onChange={(e) => set({ bedtime_target: e.target.value })} />}</Field>

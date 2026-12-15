@@ -59,7 +59,7 @@ def work_window(day: date, prefs: dict) -> tuple[datetime, datetime] | None:
 
 @dataclass
 class Suggestion:
-    kind: str  # habit | task | focus | rest | social
+    kind: str  # habit | task | focus | rest | social | review | study | question
     title: str
     minutes: int
     reason: str
@@ -67,6 +67,7 @@ class Suggestion:
     category: str | None = None
     habit_id: str | None = None
     task_id: str | None = None
+    topic_id: str | None = None
 
     def out(self) -> dict:
         return {k: v for k, v in self.__dict__.items() if k != "score"}
@@ -203,6 +204,7 @@ def recommend(db: Session, gaps: list[Gap], day: date, now: datetime | None = No
     tasks = _task_candidates(db, day)
     used: set[str] = set()
     worked = _minutes_today(db, day, "trabajo") + _minutes_today(db, day, "aprendizaje")
+    learn = _learning_candidates(db, day)
 
     for gap in gaps:
         options: list[Suggestion] = []
@@ -233,6 +235,20 @@ def recommend(db: Session, gaps: list[Gap], day: date, now: datetime | None = No
             options.append(Suggestion("task", item.title, minutes, reason, score, "trabajo" if gap.context == "work" else "casa",
                                       task_id=str(item.id)))
 
+        if learn["due"] and gap.minutes >= 15:
+            n = learn["due"]
+            options.append(Suggestion("review", f"Repasar {n} {'concepto' if n == 1 else 'conceptos'}", min(gap.minutes, 5 + 2 * n, 25),
+                                      "Repetición espaciada: hoy toca, y se olvida si no", 57, "aprendizaje"))
+        if learn["topic"] is not None and gap.minutes >= 25:
+            t = learn["topic"]
+            options.append(Suggestion("study", f"Estudiar: {t.name}", min(gap.minutes, 45),
+                                      f"Nivel {t.level} de {t.target_level}, prioridad {'alta' if t.priority == 3 else 'media'}",
+                                      46 + 4 * t.priority + (6 if gap.context == "work" else 0), "aprendizaje",
+                                      topic_id=str(t.id)))
+        if gap.context == "work":
+            for q in learn["questions"][:1]:
+                options.append(Suggestion("question", f"Preguntar: {q.text[:80]}", 10, "Duda pendiente para el equipo", 49,
+                                          "trabajo"))
         if gap.context == "work" and gap.minutes >= 60:
             options.append(Suggestion("focus", "Bloque de foco sin interrupciones", min(gap.minutes, 90),
                                       "Un hueco largo en horario de trabajo vale oro", 55, "trabajo"))
@@ -246,15 +262,24 @@ def recommend(db: Session, gaps: list[Gap], day: date, now: datetime | None = No
         options.sort(key=lambda s: -s.score)
         # Lo que ya es primera opción en un hueco anterior baja en los siguientes.
         for s in options:
-            key = s.habit_id or s.task_id or s.kind
+            key = s.habit_id or s.task_id or s.topic_id or s.kind
             if key in used:
                 s.score -= 30
         options.sort(key=lambda s: -s.score)
         gap.suggestions = options[:3]
         if gap.suggestions:
             first = gap.suggestions[0]
-            used.add(first.habit_id or first.task_id or first.kind)
+            used.add(first.habit_id or first.task_id or first.topic_id or first.kind)
     return gaps
+
+
+def _learning_candidates(db: Session, day: date) -> dict:
+    from app.services import learning
+
+    pending = [t for t in learning.topics(db) if t.level < t.target_level]
+    pending.sort(key=lambda t: (-t.priority, t.level / max(1, t.target_level)))
+    return {"due": len(learning.due_concepts(db, day)), "questions": learning.open_questions(db),
+            "topic": pending[0] if pending else None}
 
 
 def _minutes_today(db: Session, day: date, category: str) -> int:
@@ -263,13 +288,21 @@ def _minutes_today(db: Session, day: date, category: str) -> int:
     return int(minutes.get((category, day), 0))
 
 
-def gaps_with_suggestions(db: Session, day: date, now: datetime | None = None) -> dict:
+def gaps_with_suggestions(db: Session, day: date, now: datetime | None = None, wait: bool = False) -> dict:
+    """Huecos con lo que Claude propone hacer en cada uno. Mientras Claude piensa (o sin clave), las
+    propuestas son las de las reglas y `ai` lo dice: ready | pending | off | error."""
+    from app.services import coach
+
     now_local = (now or datetime.now(UTC)).astimezone(life.tz())
     gaps, prefs = find_gaps(db, day, now_local, None)
     recommend(db, gaps, day, now_local)
+    status, plan = coach.plan_for(db, gaps, day, now_local, wait=wait)
+    if plan:
+        coach.apply(gaps, plan)
     start, end = active_window(day, prefs)
     free = sum(g.minutes for g in gaps)
     return {
         "date": day, "window": {"start": start, "end": end}, "work": work_window(day, prefs),
         "free_minutes": free, "gaps": [g.out(now_local) for g in gaps], "prefs": prefs,
+        "ai": status, "headline": plan["headline"] if plan else None,
     }

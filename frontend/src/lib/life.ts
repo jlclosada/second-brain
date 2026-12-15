@@ -119,6 +119,7 @@ export type TimeEntry = {
   rating: number | null;
   source: "manual" | "timer" | "jarvis";
   running: boolean;
+  topic_id: string | null;
 };
 
 export type LifePrefs = { bedtime_target: string; wake_target: string; sleep_hours_target: number };
@@ -184,8 +185,8 @@ export const lifeApi = {
   updateEntry: (id: string, body: Partial<Pick<TimeEntry, "category" | "title" | "started_at" | "ended_at" | "note" | "rating">>) =>
     request<TimeEntry>(`/api/life/time/${id}`, send("PATCH", body)),
   deleteEntry: (id: string) => request<void>(`/api/life/time/${id}`, send("DELETE")),
-  start: (category: CategoryKey, title?: string, minutes_ago = 0) =>
-    request<{ running: TimeEntry; stopped: TimeEntry | null }>("/api/life/timer/start", send("POST", { category, title, minutes_ago })),
+  start: (category: CategoryKey, title?: string, minutes_ago = 0, topic_id?: string | null) =>
+    request<{ running: TimeEntry; stopped: TimeEntry | null }>("/api/life/timer/start", send("POST", { category, title, minutes_ago, topic_id })),
   stop: (body: { rating?: number; note?: string; minutes_ago?: number } = {}) => request<{ stopped: TimeEntry }>("/api/life/timer/stop", send("POST", body)),
   metrics: (range: MetricsRange, end?: string) => request<Metrics>(`/api/life/metrics${qs({ range, end })}`),
   year: (year: number) => request<{ year: number; days: { date: string; score: number | null; done: number; due: number }[] }>(`/api/life/year/${year}`),
@@ -232,13 +233,14 @@ export const HABIT_TEMPLATES: (HabitInput & { name: string })[] = [
 // ── Huecos libres ─────────────────────────────────────────────────────────
 
 export type Suggestion = {
-  kind: "habit" | "task" | "focus" | "rest" | "social";
+  kind: "habit" | "task" | "focus" | "rest" | "social" | "study" | "review" | "question" | "idea";
   title: string;
   minutes: number;
   reason: string;
   category: CategoryKey | null;
   habit_id: string | null;
   task_id: string | null;
+  topic_id: string | null;
 };
 
 export type Gap = { start: string; end: string; minutes: number; context: "work" | "free"; now: boolean; suggestions: Suggestion[] };
@@ -250,6 +252,9 @@ export type GapsView = {
   free_minutes: number;
   gaps: Gap[];
   prefs: LifePrefs & { work_days: number[]; work_start: string; work_end: string; gap_alerts: boolean; min_gap_minutes: number };
+  /** Quién decide las propuestas: Claude (ready), Claude pensando (pending), reglas (off / error). */
+  ai: "ready" | "pending" | "off" | "error";
+  headline: string | null;
 };
 
 export const planApi = {

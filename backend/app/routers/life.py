@@ -168,7 +168,7 @@ def create_time(body: TimeEntryIn, db: Session = Depends(get_db)):
 def update_time(entry_id: uuid.UUID, body: TimeEntryUpdate, db: Session = Depends(get_db)):
     entry = _entry(db, entry_id)
     data = {"category": entry.category, "title": entry.title, "started_at": entry.started_at,
-            "ended_at": entry.ended_at, "note": entry.note, "rating": entry.rating,
+            "ended_at": entry.ended_at, "note": entry.note, "rating": entry.rating, "topic_id": entry.topic_id,
             **body.model_dump(exclude_unset=True)}
     if data["category"] is None or data["started_at"] is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Falta la categoría o el inicio")
@@ -190,7 +190,7 @@ def delete_time(entry_id: uuid.UUID, db: Session = Depends(get_db)):
 def timer_start(body: TimerStart, db: Session = Depends(get_db)):
     at = datetime.now(UTC) - timedelta(minutes=body.minutes_ago)
     try:
-        entry, stopped = life.start_timer(db, body.category, body.title, at)
+        entry, stopped = life.start_timer(db, body.category, body.title, at, topic_id=body.topic_id)
     except LifeError as e:
         db.rollback()
         raise _bad(e) from e

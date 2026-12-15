@@ -61,6 +61,9 @@ Cómo trabajas:
   con marcar_habito y, si da horas, apúntalo también con apuntar_tiempo. «Me voy a la cama» = empezar_actividad
   con sueno; «me he levantado» = parar_actividad. Si pregunta cómo va, mira rutina_de_hoy o metricas y responde
   con números concretos (porcentaje, racha, horas) y un consejo breve y accionable, sin sermones.
+- Nuevo trabajo (empieza en 2027): quiere estar a tope. Cuando cuente algo que ha aprendido, apúntalo con
+  apuntar_aprendizaje (til); si menciona un término o sistema nuevo, ofrécete a guardarlo como concepto con su
+  definición; si tiene una duda para el equipo, como pregunta. Para cómo va o qué estudiar, mira aprendizaje.
 - Huecos: si pregunta qué hacer ahora, si le da tiempo a algo o cómo organizar el día, mira huecos_libres y
   propón una opción concreta por hueco (con hora). Si dice que sí, resérvalo con crear_evento.
 - Si no encuentras algo, dilo y sugiere qué podría faltar. No inventes fechas, importes ni nombres."""
@@ -181,8 +184,24 @@ TOOLS = [
           {"categoria": _S, "inicio": _S, "fin": _S, "titulo": _S, "nota": _S, "valoracion": {"type": "integer"}},
           ["categoria", "inicio", "fin"], strict=False),
     _tool("empezar_actividad", "Empieza a cronometrar lo que va a hacer ahora (para lo que estuviera en marcha). "
-          "«Me voy a la cama» = categoria sueno. hace_minutos si empezó hace un rato.",
-          {"categoria": _S, "titulo": _S, "hace_minutos": {"type": "integer"}}, ["categoria"], strict=False),
+          "«Me voy a la cama» = categoria sueno. hace_minutos si empezó hace un rato. Para estudiar un tema de "
+          "Aprendizaje: categoria aprendizaje y tema con su nombre (las horas cuentan para ese tema).",
+          {"categoria": _S, "titulo": _S, "hace_minutos": {"type": "integer"}, "tema": _S}, ["categoria"], strict=False),
+    _tool("aprendizaje", "Su plan de aprendizaje del nuevo trabajo: día de incorporación, temas con nivel actual/objetivo "
+          "y horas de estudio, conceptos que tocan repasar hoy, dudas abiertas para el equipo, lo último aprendido e "
+          "hitos 30/60/90.", {}, []),
+    _tool("apuntar_aprendizaje", "Apunta algo del nuevo trabajo. tipo: 'til' (algo que ha aprendido hoy), 'pregunta' "
+          "(duda para preguntar al equipo) o 'concepto' (término o idea para repasar con repetición espaciada: texto es "
+          "el anverso, respuesta el reverso/definición). tema: nombre de un tema existente (opcional). Para resolver "
+          "una duda abierta, usa responder_duda.",
+          {"tipo": {"type": "string", "enum": ["til", "pregunta", "concepto"]}, "texto": _S, "respuesta": _S, "tema": _S},
+          ["tipo", "texto"], strict=False),
+    _tool("responder_duda", "Marca como resuelta una duda abierta (por su id, sácalo de aprendizaje) con su respuesta.",
+          {"id": _S, "respuesta": _S}, ["id", "respuesta"]),
+    _tool("crear_tema", "Crea un tema a dominar en el nuevo trabajo (producto, tecnología, proceso, equipo…). nivel y "
+          "objetivo de 0 a 5; prioridad 1-3.",
+          {"nombre": _S, "area": _S, "nivel": {"type": "integer"}, "objetivo": {"type": "integer"},
+           "prioridad": {"type": "integer"}}, ["nombre"], strict=False),
     _tool("parar_actividad", "Para lo que está en marcha en la bitácora («ya he terminado», «me he levantado»). "
           "valoracion 1-5 opcional.",
           {"valoracion": {"type": "integer"}, "nota": _S, "hace_minutos": {"type": "integer"}}, [], strict=False),
@@ -548,11 +567,16 @@ class Toolbox:
                                                f"{_fmt_dt(entry.ended_at)[11:]}"))
         return {"ok": True, "minutos": life.entry_out(entry)["minutes"]}
 
-    def t_empezar_actividad(self, categoria: str, titulo: str | None = None, hace_minutos: int = 0) -> dict:
+    def t_empezar_actividad(self, categoria: str, titulo: str | None = None, hace_minutos: int = 0,
+                            tema: str | None = None) -> dict:
         from datetime import UTC, timedelta
 
+        from app.services import learning
+
+        topic = learning.find_topic(self.db, tema) if tema else None
         at = datetime.now(UTC) - timedelta(minutes=max(0, hace_minutos or 0))
-        entry, stopped = life.start_timer(self.db, categoria, titulo, at, source="jarvis")
+        entry, stopped = life.start_timer(self.db, categoria, titulo or (topic.name if topic else None), at,
+                                          source="jarvis", topic_id=topic.id if topic else None)
         label = TIME_CATEGORIES[entry.category][0]
         summary = f"Empezó «{titulo or label}» a las {_fmt_dt(entry.started_at)[11:]}"
         if stopped:
@@ -588,6 +612,60 @@ class Toolbox:
                         "sugerencias": [{"que": s["title"], "minutos": s["minutes"], "por_que": s["reason"]}
                                         for s in g["suggestions"]]} for g in data["gaps"]],
         }
+
+    def t_aprendizaje(self) -> dict:
+        from app.services import learning
+
+        o = learning.overview(self.db)
+        self.actions.append(ChatAction(tool="aprendizaje", summary="Revisó tu plan de aprendizaje", link="/aprender"))
+        return {
+            "empieza": str(o["job_start"]) if o["job_start"] else None, "dia_numero": o["day_number"],
+            "faltan_dias": o["days_to_start"], "estadisticas": o["stats"],
+            "temas": [{"nombre": t["name"], "area": t["area"], "nivel": t["level"], "objetivo": t["target_level"],
+                       "prioridad": t["priority"], "minutos_estudio": t["minutes"]} for t in o["topics"]],
+            "repasar_hoy": [{"concepto": e["text"], "tema": e["topic"]} for e in o["due"]],
+            "dudas_abiertas": [{"id": str(e["id"]), "duda": e["text"], "tema": e["topic"]} for e in o["questions"]],
+            "ultimo_aprendido": [{"dia": str(e["day"]), "texto": e["text"], "tema": e["topic"]} for e in o["recent"][:10]],
+            "hitos": [{"titulo": g["title"], "fase": g["phase"], "hecho": g["done"]} for g in o["goals"]],
+        }
+
+    def t_apuntar_aprendizaje(self, tipo: str, texto: str, respuesta: str | None = None, tema: str | None = None) -> dict:
+        from app.services import learning
+
+        topic = learning.find_topic(self.db, tema)
+        kind = {"til": "til", "pregunta": "question", "concepto": "concept"}[tipo]
+        e = learning.add_entry(self.db, kind, texto, topic.id if topic else None, respuesta)
+        label = {"til": "Apuntó lo aprendido", "question": "Apuntó la duda", "concept": "Guardó el concepto para repasar"}[kind]
+        self.actions.append(ChatAction(tool="apuntar_aprendizaje", link="/aprender",
+                                       summary=f"{label}" + (f" en «{topic.name}»" if topic else "")))
+        return {"ok": True, "id": str(e.id), "tema": topic.name if topic else None,
+                "aviso": None if topic or not tema else f"No encontré el tema «{tema}»: quedó sin tema"}
+
+    def t_responder_duda(self, id: str, respuesta: str) -> dict:
+        from datetime import UTC
+
+        from app.models import LearningEntry
+
+        e = self.db.get(LearningEntry, uuid.UUID(id))
+        if e is None or e.kind != "question":
+            return {"error": "No encuentro esa duda"}
+        e.answer = respuesta.strip()
+        e.answered_at = datetime.now(UTC)
+        self.db.commit()
+        self.actions.append(ChatAction(tool="responder_duda", summary="Dio por resuelta una duda", link="/aprender"))
+        return {"ok": True}
+
+    def t_crear_tema(self, nombre: str, area: str | None = None, nivel: int = 0, objetivo: int = 4,
+                     prioridad: int = 2) -> dict:
+        from app.models import LearningTopic
+
+        topic = LearningTopic(name=nombre.strip(), area=area, level=max(0, min(5, nivel or 0)),
+                              target_level=max(1, min(5, objetivo or 4)), priority=max(1, min(3, prioridad or 2)),
+                              notes="", resources=[], color="cyan")
+        self.db.add(topic)
+        self.db.commit()
+        self.actions.append(ChatAction(tool="crear_tema", summary=f"Creó el tema «{topic.name}»", link="/aprender"))
+        return {"ok": True, "id": str(topic.id)}
 
     def t_metricas(self, rango: str | None = None, desde: str | None = None, hasta: str | None = None) -> dict:
         from app.routers.life import metrics

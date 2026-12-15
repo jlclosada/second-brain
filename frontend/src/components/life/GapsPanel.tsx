@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Armchair, Briefcase, CalendarPlus, CheckSquare, Coffee, Focus, Play, Sparkles, UsersRound } from "lucide-react";
+import { Armchair, Brain, Briefcase, CalendarPlus, CheckSquare, Coffee, Focus, Lightbulb, MessageCircleQuestion, Play, Repeat, Sparkles, UsersRound } from "lucide-react";
 import { motion } from "motion/react";
 import { toast } from "sonner";
 
@@ -7,10 +7,15 @@ import { time } from "../../lib/dates";
 import { CATEGORY, duration, habitIcon, lifeApi, planApi, type Gap, type GapsView, type Suggestion } from "../../lib/life";
 import { cx } from "../ui";
 
-const KIND_ICON = { task: CheckSquare, focus: Focus, rest: Coffee, social: UsersRound, habit: Sparkles } as const;
+const KIND_ICON = { task: CheckSquare, focus: Focus, rest: Coffee, social: UsersRound, habit: Sparkles, study: Brain, review: Repeat, question: MessageCircleQuestion, idea: Lightbulb } as const;
 
 export function useGaps(day?: string) {
-  return useQuery({ queryKey: ["life", "gaps", day ?? "today"], queryFn: () => planApi.gaps(day), refetchInterval: 60_000 });
+  // Mientras Claude piensa qué proponerte, se pregunta cada pocos segundos.
+  return useQuery({
+    queryKey: ["life", "gaps", day ?? "today"],
+    queryFn: () => planApi.gaps(day),
+    refetchInterval: (q) => (q.state.data?.ai === "pending" ? 4_000 : 60_000),
+  });
 }
 
 function SuggestionRow({ s, gap, first, habits }: { s: Suggestion; gap: Gap; first: boolean; habits: Record<string, string> }) {
@@ -34,7 +39,7 @@ function SuggestionRow({ s, gap, first, habits }: { s: Suggestion; gap: Gap; fir
     onError: (e: Error) => toast.error(e.message),
   });
   const go = useMutation({
-    mutationFn: () => lifeApi.start(s.category ?? "trabajo", s.title),
+    mutationFn: () => lifeApi.start(s.topic_id ? "aprendizaje" : (s.category ?? "trabajo"), s.title, 0, s.topic_id),
     onSuccess: () => {
       refresh();
       toast.success(`En marcha: ${s.title}`);
@@ -81,8 +86,23 @@ export function GapsPanel({ data, habits, limit }: { data: GapsView; habits: Rec
   const gaps = limit ? data.gaps.slice(0, limit) : data.gaps;
   return (
     <div>
-      <p className="mb-3 text-sm text-muted">
-        Te quedan <span className="font-medium text-ink tabular">{duration(data.free_minutes)}</span> libres en {data.gaps.length} {data.gaps.length === 1 ? "hueco" : "huecos"}.
+      {data.headline && (
+        <motion.p key={data.headline} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mb-3 flex gap-2.5 rounded-xl bg-cobalt-soft px-3.5 py-2.5 text-sm text-ink">
+          <Sparkles size={16} className="mt-0.5 shrink-0 text-cobalt" />
+          {data.headline}
+        </motion.p>
+      )}
+      <p className="mb-3 flex flex-wrap items-center gap-x-2 text-sm text-muted">
+        <span>
+          Te quedan <span className="font-medium text-ink tabular">{duration(data.free_minutes)}</span> libres en {data.gaps.length} {data.gaps.length === 1 ? "hueco" : "huecos"}.
+        </span>
+        {data.ai === "pending" && (
+          <span className="inline-flex items-center gap-1.5 text-xs text-cobalt">
+            <span className="pulse-dot size-1.5 rounded-full bg-cobalt text-cobalt" /> Jarvis está pensando qué te conviene…
+          </span>
+        )}
+        {data.ai === "ready" && <span className="text-xs text-faint">Propuestas de Jarvis según tus objetivos</span>}
+        {data.ai === "off" && <span className="text-xs text-faint">Añade la clave de Claude para que Jarvis decida las propuestas</span>}
       </p>
       <ol className="flex flex-col gap-3">
         {gaps.map((g, i) => (
@@ -120,6 +140,17 @@ export function NextGapLine({ data }: { data: GapsView }) {
   const g = data.gaps[0];
   const s = g?.suggestions[0];
   if (!g) return null;
+  if (data.headline) {
+    return (
+      <p className="flex gap-2 text-sm">
+        <Sparkles size={15} className="mt-0.5 shrink-0 text-cobalt" />
+        <span>
+          <span className={cx("font-medium", g.now ? "text-ochre" : "text-ink")}>{g.now ? `Libre hasta las ${time(g.end)}.` : `Libre de ${time(g.start)} a ${time(g.end)}.`}</span>{" "}
+          <span className="text-muted">{data.headline}</span>
+        </span>
+      </p>
+    );
+  }
   return (
     <p className="flex flex-wrap items-center gap-x-1.5 text-sm">
       <span className={cx("font-medium", g.now ? "text-ochre" : "text-ink")}>{g.now ? `Libre hasta las ${time(g.end)}` : `Próximo hueco ${time(g.start)}–${time(g.end)}`}</span>

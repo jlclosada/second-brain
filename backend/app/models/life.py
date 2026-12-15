@@ -15,7 +15,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
-from sqlalchemy.dialects.postgresql import ARRAY, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -101,4 +101,18 @@ class TimeEntry(Base):
     # 1-5: cómo te ha ido (energía, calidad del sueño, concentración).
     rating: Mapped[int | None] = mapped_column(SmallInteger)
     source: Mapped[str] = mapped_column(String(10), default="manual")  # manual | timer | jarvis
+    # Sesión de estudio de un tema de Aprendizaje.
+    topic_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("learning_topics.id", ondelete="SET NULL"),
+                                                       index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class AiCache(Base):
+    """Respuestas de Claude que se pueden reutilizar mientras la situación no cambie (p. ej. qué hacer en
+    los huecos de hoy)."""
+
+    __tablename__ = "ai_cache"
+
+    key: Mapped[str] = mapped_column(String(100), primary_key=True)
+    value: Mapped[dict] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)

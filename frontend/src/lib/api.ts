@@ -229,6 +229,8 @@ export type Me = {
     work_end?: string;
     gap_alerts?: boolean;
     min_gap_minutes?: number;
+    goals_text?: string;
+    job_start_date?: string;
   };
 };
 export type SessionInfo = { id: string; created_at: string; last_seen_at: string; ip: string | null; user_agent: string | null; current: boolean };
