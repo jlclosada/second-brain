@@ -20,6 +20,7 @@ const PeoplePage = lazy(() => import("./pages/People"));
 const PersonPage = lazy(() => import("./pages/PersonDetail"));
 const ProjectPage = lazy(() => import("./pages/ProjectDetail"));
 const ProjectsPage = lazy(() => import("./pages/Projects"));
+const LearningPage = lazy(() => import("./pages/Learning"));
 const RoutinePage = lazy(() => import("./pages/Routine"));
 const SearchPage = lazy(() => import("./pages/Search"));
 const SettingsPage = lazy(() => import("./pages/Settings"));
@@ -62,6 +63,7 @@ export default function App() {
           <Route path="/personas/:id" element={<PersonPage />} />
           <Route path="/proyectos" element={<ProjectsPage />} />
           <Route path="/proyectos/:id" element={<ProjectPage />} />
+          <Route path="/aprender" element={<LearningPage />} />
           <Route path="/rutina/*" element={<RoutinePage />} />
           <Route path="/buscar" element={<SearchPage />} />
           <Route path="/asistente" element={<Navigate to="/" replace />} />

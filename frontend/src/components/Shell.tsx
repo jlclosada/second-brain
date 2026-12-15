@@ -7,6 +7,7 @@ import {
   ChevronRight,
   FileText,
   FolderKanban,
+  GraduationCap,
   Inbox,
   LayoutGrid,
   NotebookPen,
@@ -37,6 +38,7 @@ const GENERAL: NavItem[] = [
   { to: "/calendario", label: "Agenda", icon: CalendarDays },
   { to: "/tareas", label: "Tareas", icon: CheckSquare },
   { to: "/rutina", label: "Rutina", icon: Target },
+  { to: "/aprender", label: "Aprendizaje", icon: GraduationCap },
   { to: "/bandeja", label: "Correo", icon: Inbox },
   { to: "/documentos", label: "Documentos", icon: FileText },
 ];
@@ -58,6 +60,7 @@ const SECTION_LABEL: Record<string, string> = {
   calendario: "Agenda",
   tareas: "Tareas",
   rutina: "Rutina",
+  aprender: "Aprendizaje",
   bandeja: "Correo",
   documentos: "Documentos",
   notas: "Notas",
