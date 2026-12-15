@@ -66,6 +66,11 @@ Cómo trabajas:
   definición; si tiene una duda para el equipo, como pregunta. Para cómo va o qué estudiar, mira aprendizaje.
 - Huecos: si pregunta qué hacer ahora, si le da tiempo a algo o cómo organizar el día, mira huecos_libres y
   propón una opción concreta por hueco (con hora). Si dice que sí, resérvalo con crear_evento.
+- Coach: sus retos de 2027 están en retos (con ritmo: si va por delante o por detrás y cuánto le falta por
+  semana). Si dice que ha avanzado en un reto de contador («he leído otro libro»), usa avanzar_reto; los de
+  hábitos y horas avanzan solos. Si te cuenta cómo llega por la mañana o cómo ha ido el día, guárdalo con
+  check_in (mañana: energía y prioridades; noche: logros, lo que se torció y lo primero de mañana). Para «¿cómo
+  ha ido la semana/el mes?», usa revision y responde con sus números y un foco concreto.
 - Si no encuentras algo, dilo y sugiere qué podría faltar. No inventes fechas, importes ni nombres."""
 
 
@@ -213,6 +218,28 @@ TOOLS = [
     _tool("metricas", "Métricas de cumplimiento: hábitos (porcentaje, rachas), sueño (media, hora de acostarse) y "
           "horas por categoría. rango: week, month, quarter o year (el que contiene hoy), o desde/hasta AAAA-MM-DD.",
           {"rango": _S, "desde": _S, "hasta": _S}, [], strict=False),
+    _tool("retos", "Sus retos de 2027 con progreso, ritmo (ahead, on_track, behind…), lo hecho esta semana y lo que "
+          "le falta por semana para llegar.", {}, []),
+    _tool("crear_reto", "Crea un reto con fecha. tipo: 'habito' (días que cumple un hábito existente: habito = su "
+          "nombre), 'horas' (horas de una categoría de la bitácora: categoria), 'contador' (lo sube él: unidad, p. ej. "
+          "libros) o 'hitos' (lista de pasos). objetivo: número (días, horas o cantidad). Por defecto termina el 31 de "
+          "diciembre.",
+          {"titulo": _S, "tipo": {"type": "string", "enum": ["habito", "horas", "contador", "hitos"]},
+           "objetivo": {"type": "number"}, "unidad": _S, "habito": _S, "categoria": _S,
+           "hitos": {"type": "array", "items": _S}, "por_que": _S, "fin": _S},
+          ["titulo", "tipo"], strict=False),
+    _tool("avanzar_reto", "Suma (o resta, con negativo) a un reto de tipo contador, o marca un hito como hecho.",
+          {"reto": _S, "cantidad": {"type": "number"}, "hito": _S, "nota": _S}, ["reto"], strict=False),
+    _tool("check_in", "Guarda su check-in de hoy. momento: 'manana' (energia y animo 1-5, prioridades: hasta 3, "
+          "intencion) o 'noche' (energia, animo, logros, problemas, gratitud, manana: lo primero que hará mañana). "
+          "Jarvis le contestará en la pantalla Coach con el plan del día o el ajuste para mañana.",
+          {"momento": {"type": "string", "enum": ["manana", "noche"]}, "energia": {"type": "integer"},
+           "animo": {"type": "integer"}, "prioridades": {"type": "array", "items": _S}, "intencion": _S,
+           "logros": _S, "problemas": _S, "gratitud": _S, "manana": _S}, ["momento"], strict=False),
+    _tool("revision", "Su revisión semanal o mensual (periodo: week o month; fecha AAAA-MM-DD dentro del periodo, por "
+          "defecto el actual): cumplimiento frente al periodo anterior, hábitos, horas, sueño, retos, energía, "
+          "aprendizaje y la conclusión de Jarvis si ya está.",
+          {"periodo": {"type": "string", "enum": ["week", "month"]}, "fecha": _S}, ["periodo"], strict=False),
 ]
 
 _LINKS = {"document": "/documentos/{id}", "note": "/notas/{id}", "task": "/tareas?t={id}",
@@ -666,6 +693,112 @@ class Toolbox:
         self.db.commit()
         self.actions.append(ChatAction(tool="crear_tema", summary=f"Creó el tema «{topic.name}»", link="/aprender"))
         return {"ok": True, "id": str(topic.id)}
+
+    # ── Coach ──
+
+    def t_retos(self) -> dict:
+        from app.services import goals
+
+        return {"retos": goals.for_context(self.db) + [
+            {"reto": g["title"], "estado": g["status"]} for g in goals.overview(self.db)
+            if g["status"] in ("done", "upcoming")]}
+
+    def t_crear_reto(self, titulo: str, tipo: str, objetivo: float | None = None, unidad: str | None = None,
+                     habito: str | None = None, categoria: str | None = None, hitos: list[str] | None = None,
+                     por_que: str | None = None, fin: str | None = None) -> dict:
+        from app.models import Goal
+        from app.services import goals, life
+
+        kind = {"habito": "habit", "horas": "hours", "contador": "count", "hitos": "milestones"}.get(tipo)
+        if kind is None:
+            return {"error": "Tipo de reto no válido"}
+        habit = life.find_habit(self.db, habito) if habito else None
+        if kind == "habit" and habit is None:
+            return {"error": f"No encuentro el hábito «{habito}». Créalo antes con crear_habito."}
+        today = life.today()
+        try:
+            ends = date.fromisoformat(fin) if fin else date(today.year if today.month < 12 else today.year + 1, 12, 31)
+        except ValueError:
+            return {"error": "Fecha de fin no válida (AAAA-MM-DD)"}
+        g = Goal(title=titulo.strip()[:160], kind=kind, target=float(objetivo or 1), unit=(unidad or None),
+                 habit_id=habit.id if habit else None, category=categoria, why=(por_que or "").strip(),
+                 milestones=[{"id": uuid.uuid4().hex[:10], "title": h.strip()[:200], "done_on": None}
+                             for h in (hitos or []) if h.strip()],
+                 starts_on=min(today, ends), ends_on=ends, color="cobalt", sort=datetime.now().timestamp())
+        try:
+            goals.validate(self.db, g)
+        except goals.GoalError as e:
+            return {"error": str(e)}
+        self.db.add(g)
+        self.db.commit()
+        self.actions.append(ChatAction(tool="crear_reto", summary=f"Creó el reto «{g.title}»", link="/coach"))
+        return {"ok": True, "id": str(g.id)}
+
+    def t_avanzar_reto(self, reto: str, cantidad: float | None = None, hito: str | None = None,
+                       nota: str | None = None) -> dict:
+        from app.services import goals
+        from app.services.when import fold
+
+        g = goals.find(self.db, reto)
+        if g is None:
+            return {"error": f"No encuentro el reto «{reto}»", "retos": [x.title for x in goals.active(self.db)]}
+        try:
+            if g.kind == "milestones":
+                wanted = fold(hito or "")
+                m = next((m for m in g.milestones or [] if wanted and wanted in fold(m["title"])), None) \
+                    or next((m for m in g.milestones or [] if not m.get("done_on")), None)
+                if m is None:
+                    return {"error": "No quedan hitos por marcar"}
+                goals.set_milestone(self.db, g, m["id"], True)
+                done = m["title"]
+            else:
+                goals.add_progress(self.db, g, float(cantidad or 1), note=nota)
+                done = f"{cantidad or 1:g}"
+        except goals.GoalError as e:
+            self.db.rollback()
+            return {"error": str(e)}
+        self.db.commit()
+        now = next(x for x in goals.overview(self.db) if x["id"] == g.id)
+        self.actions.append(ChatAction(tool="avanzar_reto", summary=f"Sumó {done} a «{g.title}»", link="/coach"))
+        return {"ok": True, "llevas": now["value"], "objetivo": now["target"], "estado": now["status"]}
+
+    def t_check_in(self, momento: str, energia: int | None = None, animo: int | None = None,
+                   prioridades: list[str] | None = None, intencion: str | None = None, logros: str | None = None,
+                   problemas: str | None = None, gratitud: str | None = None, manana: str | None = None) -> dict:
+        from app.services import coaching, life
+
+        kind = "morning" if momento == "manana" else "evening"
+
+        def scale(v):
+            return max(1, min(5, int(v))) if v else None
+
+        answers = ({"priorities": [p.strip()[:200] for p in (prioridades or []) if p.strip()][:3],
+                    "intention": intencion} if kind == "morning"
+                   else {"wins": logros, "blockers": problemas, "gratitude": gratitud, "tomorrow": manana})
+        try:
+            c = coaching.save_checkin(self.db, life.today(), kind, energy=scale(energia), mood=scale(animo),
+                                      answers=answers)
+        except coaching.CoachError as e:
+            return {"error": str(e)}
+        self.actions.append(ChatAction(tool="check_in", link="/coach",
+                                       summary="Guardó tu check-in de la " + ("mañana" if kind == "morning" else "noche")))
+        return {"ok": True, "jarvis_contestara_en_coach": c.reply_status == "pending",
+                "numeros_de_hoy": coaching.day_snapshot(self.db, life.today()) if kind == "evening" else None}
+
+    def t_revision(self, periodo: str, fecha: str | None = None) -> dict:
+        from app.services import coaching, life
+
+        try:
+            day = date.fromisoformat(fecha) if fecha else life.today()
+            r = coaching.get_review(self.db, periodo, coaching.period_range(periodo, day)[0])
+            if r is None or r.status in ("off", "error") or r.ends_on >= life.today():
+                r = coaching.ensure_review(self.db, periodo, day, generate=r is None or r.ai is None)
+        except (ValueError, coaching.CoachError) as e:
+            return {"error": str(e)}
+        self.actions.append(ChatAction(tool="revision", summary="Revisó tu " + ("semana" if periodo == "week" else "mes"),
+                                       link=f"/coach?revision={r.id}"))
+        return {"desde": str(r.starts_on), "hasta": str(r.ends_on), "numeros": r.stats, "conclusion_jarvis": r.ai,
+                "tus_respuestas": r.answers or None}
 
     def t_metricas(self, rango: str | None = None, desde: str | None = None, hasta: str | None = None) -> dict:
         from app.routers.life import metrics

@@ -1,3 +1,4 @@
+from app.models.coach import GOAL_KINDS, CheckIn, Goal, GoalProgress, Review
 from app.models.integrations import Email, Integration
 from app.models.items import CATEGORIES, KINDS, Chunk, Document, Item, ItemLink
 from app.models.learning import LearningEntry, LearningGoal, LearningTopic
@@ -17,16 +18,20 @@ from app.models.vault import VaultNote
 
 __all__ = [
     "CATEGORIES",
+    "GOAL_KINDS",
     "KINDS",
     "Account",
     "AiCache",
     "AuditLog",
     "Calendar",
+    "CheckIn",
     "Chunk",
     "Conversation",
     "Document",
     "Email",
     "Event",
+    "Goal",
+    "GoalProgress",
     "Habit",
     "HabitLog",
     "Integration",
@@ -42,6 +47,7 @@ __all__ = [
     "Project",
     "PushSubscription",
     "Reminder",
+    "Review",
     "TIME_CATEGORIES",
     "Task",
     "TimeEntry",

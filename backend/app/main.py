@@ -15,6 +15,7 @@ from app.routers import (
     assistant,
     auth,
     calendar,
+    coach,
     documents,
     integrations,
     learning,
@@ -103,7 +104,7 @@ async def security(request: Request, call_next):
 
 
 for module in (auth, documents, search, notes, tasks, calendar, projects, today, notifications, assistant, integrations, memory,
-               people, life, plan, learning):
+               people, life, plan, learning, coach):
     app.include_router(module.router)
 app.include_router(calendar.feed_router)
 

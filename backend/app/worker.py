@@ -18,6 +18,7 @@ from app.db import SessionLocal, engine
 from app.services import (  # noqa: F401  registran sus trabajos
     calendar,
     coach,
+    coaching,
     downloads,
     github,
     google,

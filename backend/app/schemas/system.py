@@ -73,6 +73,9 @@ class PrefsUpdate(BaseModel):
     job_start_date: str | None = Field(default=None, pattern=r"^(\d{4}-\d{2}-\d{2})?$")
     # Tus objetivos y retos (texto libre): Jarvis los usa para decidir qué proponerte.
     goals_text: str | None = Field(default=None, max_length=4000)
+    # Coach: avisos de check-in (mañana y noche) y hora de las revisiones semanal y mensual.
+    coach_checkins: bool | None = None
+    review_hour: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
 
     @field_validator("work_days")
     @classmethod

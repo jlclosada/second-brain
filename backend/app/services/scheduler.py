@@ -22,7 +22,7 @@ LATE_LIMIT = timedelta(minutes=30)
 DEFAULT_PREFS = {"default_event_reminder": 15, "briefing_hour": 8, "expiry_warning_days": [30, 7, 1, 0],
                  "bedtime_target": "23:30", "wake_target": "07:30", "sleep_hours_target": 7.5,
                  "work_days": [0, 1, 2, 3, 4], "work_start": "09:00", "work_end": "18:00", "gap_alerts": True,
-                 "min_gap_minutes": 25}
+                 "min_gap_minutes": 25, "coach_checkins": True, "review_hour": "20:00"}
 
 
 def prefs(db: Session) -> dict:
@@ -188,6 +188,66 @@ def gap_alerts(db: Session, now: datetime, p: dict) -> None:
            key=f"gap:{current.start.isoformat()}")
 
 
+def _at(local: datetime, hhmm: str) -> datetime:
+    h, m = map(int, str(hhmm).split(":"))
+    return local.replace(hour=h, minute=m, second=0, microsecond=0)
+
+
+def coach_nudges(db: Session, now: datetime, p: dict) -> None:
+    """Check-in de la mañana al levantarte, el de la noche antes de acostarte y las revisiones."""
+    from app.models import TimeEntry
+    from app.services import coaching
+
+    local = now.astimezone(get_settings().tz)
+    today = local.date()
+    if p.get("coach_checkins", True):
+        # Mañana: 30 min después de tu hora de levantarte, o 15 min después de parar «dormir», hasta las 12.
+        woke = db.scalar(select(func.max(TimeEntry.ended_at)).where(TimeEntry.category == "sueno",
+                                                                     TimeEntry.ended_at.is_not(None)))
+        morning_at = _at(local, p["wake_target"]) + timedelta(minutes=30)
+        if woke is not None and woke.astimezone(local.tzinfo).date() == today:
+            morning_at = min(morning_at, woke.astimezone(local.tzinfo) + timedelta(minutes=15))
+        if morning_at <= local < _at(local, "12:00") and coaching.get_checkin(db, today, "morning") is None:
+            notify(db, kind="coach", title="Buenos días. ¿Qué es lo importante hoy?",
+                   body="Dos minutos: cómo llegas y tus 3 prioridades. Jarvis te arma el plan del día.",
+                   url="/coach", key=f"checkin:morning:{today.isoformat()}")
+
+        # Noche: hora y media antes de acostarte (si aún no estás durmiendo).
+        bedtime = _at(local, p["bedtime_target"])
+        if bedtime - local > timedelta(hours=12):
+            bedtime -= timedelta(days=1)
+        elif local - bedtime > timedelta(hours=12):
+            bedtime += timedelta(days=1)
+        day = (bedtime - timedelta(hours=6)).date()  # si te acuestas pasada la medianoche, es el día anterior
+        evening_at = bedtime - timedelta(minutes=90)
+        if evening_at <= local < bedtime and coaching.get_checkin(db, day, "evening") is None:
+            asleep = db.scalar(select(TimeEntry).where(TimeEntry.ended_at.is_(None), TimeEntry.category == "sueno"))
+            if asleep is None:
+                notify(db, kind="coach", title="¿Cómo ha ido hoy?",
+                       body="Cierra el día con Jarvis: lo mejor, lo que se torció y lo primero de mañana.",
+                       url="/coach", key=f"checkin:evening:{day.isoformat()}")
+
+    # Revisiones: la semanal el domingo y la mensual el último día del mes, a tu hora.
+    at = _at(local, p.get("review_hour", "20:00"))
+    if local < at:
+        return
+    due = []
+    if today.weekday() == 6:
+        due.append("week")
+    if (today + timedelta(days=1)).day == 1:
+        due.append("month")
+    for period in due:
+        first, _ = coaching.period_range(period, today)
+        r = coaching.get_review(db, period, first)
+        if r is not None and r.updated_at >= at:
+            continue
+        r = coaching.ensure_review(db, period, today)
+        if r.status != "pending":  # sin Claude: avisar ya
+            label = "semanal" if period == "week" else "del mes"
+            notify(db, kind="review", title=f"Tu revisión {label} está lista", body=(r.ai or {}).get("title"),
+                   url=f"/coach?revision={r.id}", key=f"review:{period}:{first.isoformat()}")
+
+
 def calendar_sync(db: Session, now: datetime) -> None:
     every = timedelta(minutes=get_settings().calendar_sync_minutes)
     for cal in db.scalars(select(Calendar).where(Calendar.source == "ics", Calendar.enabled.is_(True))):
@@ -231,6 +291,7 @@ def tick(db: Session, now: datetime | None = None) -> None:
         lambda: morning(db, now, p),
         lambda: bedtime_nudge(db, now, p),
         lambda: gap_alerts(db, now, p),
+        lambda: coach_nudges(db, now, p),
         lambda: calendar_sync(db, now),
         lambda: integrations_sync(db, now),
         lambda: memory_sync(db, now),
