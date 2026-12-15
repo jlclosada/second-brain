@@ -59,6 +59,10 @@ class PrefsUpdate(BaseModel):
     default_calendar_id: str | None = Field(default=None, max_length=40)
     # Cómo te llama Jarvis
     name: str | None = Field(default=None, max_length=60)
+    # Rutina: a qué hora quieres acostarte y levantarte, y cuántas horas dormir.
+    bedtime_target: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    wake_target: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    sleep_hours_target: float | None = Field(default=None, ge=4, le=12)
 
 
 class NotificationOut(BaseModel):
