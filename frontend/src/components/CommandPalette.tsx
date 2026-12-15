@@ -21,6 +21,7 @@ const PAGES = [
   { to: "/documentos", label: "Documentos" },
   { to: "/personas", label: "Personas" },
   { to: "/personas?nueva=1", label: "Nueva persona" },
+  { to: "/deseos", label: "Lista de deseos" },
   { to: "/documentos?subir=1", label: "Subir documentos" },
   { to: "/ajustes?seccion=conexiones", label: "Conectar Google o GitHub" },
   { to: "/ajustes", label: "Ajustes" },

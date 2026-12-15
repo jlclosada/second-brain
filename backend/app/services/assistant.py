@@ -71,6 +71,11 @@ Cómo trabajas:
   hábitos y horas avanzan solos. Si te cuenta cómo llega por la mañana o cómo ha ido el día, guárdalo con
   check_in (mañana: energía y prioridades; noche: logros, lo que se torció y lo primero de mañana). Para «¿cómo
   ha ido la semana/el mes?», usa revision y responde con sus números y un foco concreto.
+- Lista de deseos: cuando diga que algo le gusta, que lo quiere o que se lo apuntes («apúntame estas zapatillas,
+  cuestan 120 €», o pega un enlace de una tienda), guárdalo con anadir_deseo con el enlace y el precio que diga.
+  La categoría la pone el sistema; tú dile en una frase dónde ha quedado y el precio. Si dice que se lo ha
+  comprado o que ya no lo quiere, usa cambiar_deseo. Para «¿qué tengo en la lista?» o «¿cuánto me costaría…?»,
+  usa lista_deseos y responde con totales concretos.
 - Si no encuentras algo, dilo y sugiere qué podría faltar. No inventes fechas, importes ni nombres."""
 
 
@@ -236,6 +241,21 @@ TOOLS = [
           {"momento": {"type": "string", "enum": ["manana", "noche"]}, "energia": {"type": "integer"},
            "animo": {"type": "integer"}, "prioridades": {"type": "array", "items": _S}, "intencion": _S,
            "logros": _S, "problemas": _S, "gratitud": _S, "manana": _S}, ["momento"], strict=False),
+    _tool("lista_deseos", "Su lista de deseos de productos: lo que quiere comprar (con precio, tienda, categoría y "
+          "prioridad), totales por categoría y lo comprado este año. categoria filtra por una categoría; estado: "
+          "wanted (por defecto), bought o dropped.",
+          {"categoria": _S, "estado": {"type": "string", "enum": ["wanted", "bought", "dropped"]}}, [], strict=False),
+    _tool("anadir_deseo", "Añade un producto a su lista de deseos. enlace: la URL del producto (si la da). nombre: "
+          "cómo lo llama él (obligatorio si no hay enlace). precio: número en su moneda (EUR por defecto). "
+          "prioridad: 1 capricho, 2 me gustaría, 3 lo quiero ya. precio_objetivo: si quiere que le avises cuando baje "
+          "de una cantidad. La página se lee y la IA pone la categoría sola; devuelve cómo ha quedado.",
+          {"enlace": _S, "nombre": _S, "precio": {"type": "number"}, "moneda": _S,
+           "prioridad": {"type": "integer"}, "precio_objetivo": {"type": "number"}, "notas": _S}, [], strict=False),
+    _tool("cambiar_deseo", "Cambia un producto de su lista de deseos. deseo: su id o parte de su nombre. estado: "
+          "bought (se lo ha comprado), dropped (ya no lo quiere) o wanted. Lo demás, solo si cambia.",
+          {"deseo": _S, "estado": {"type": "string", "enum": ["wanted", "bought", "dropped"]},
+           "precio": {"type": "number"}, "precio_objetivo": {"type": "number"}, "prioridad": {"type": "integer"},
+           "categoria": _S, "notas": _S}, ["deseo"], strict=False),
     _tool("revision", "Su revisión semanal o mensual (periodo: week o month; fecha AAAA-MM-DD dentro del periodo, por "
           "defecto el actual): cumplimiento frente al periodo anterior, hábitos, horas, sueño, retos, energía, "
           "aprendizaje y la conclusión de Jarvis si ya está.",
@@ -799,6 +819,99 @@ class Toolbox:
                                        link=f"/coach?revision={r.id}"))
         return {"desde": str(r.starts_on), "hasta": str(r.ends_on), "numeros": r.stats, "conclusion_jarvis": r.ai,
                 "tus_respuestas": r.answers or None}
+
+    # ── Lista de deseos ──
+
+    def t_lista_deseos(self, categoria: str | None = None, estado: str = "wanted") -> dict:
+        from app.services import wishlist
+
+        o = wishlist.overview(self.db)
+        items = [i for i in o["items"] if i["status"] == (estado or "wanted")]
+        if categoria:
+            from app.services.classify import normalize
+
+            items = [i for i in items if normalize(categoria) in normalize(f"{i['category']} {i['subcategory'] or ''}")]
+        self.actions.append(ChatAction(tool="lista_deseos", summary="Miró tu lista de deseos", link="/deseos"))
+        return {
+            "totales": o["stats"], "por_categoria": o["categories"],
+            "productos": [{"id": str(i["id"]), "nombre": i["title"], "precio": i["price"], "moneda": i["currency"],
+                           "tienda": i["store"], "categoria": i["category"], "tipo": i["subcategory"],
+                           "prioridad": i["priority"], "precio_objetivo": i["target_price"],
+                           "minimo_visto": i["lowest_price"], "comprado": str(i["bought_at"])[:10] if i["bought_at"] else None}
+                          for i in items[:60]],
+        }
+
+    def t_anadir_deseo(self, enlace: str | None = None, nombre: str | None = None, precio: float | None = None,
+                       moneda: str | None = None, prioridad: int | None = None, precio_objetivo: float | None = None,
+                       notas: str | None = None) -> dict:
+        from app.services import jobs, wishlist
+
+        url = wishlist.clean_url(enlace) if enlace and enlace.strip() else None
+        if url and (dup := wishlist.find_duplicate(self.db, url)):
+            return {"ya_estaba": True, "id": str(dup.id), "nombre": dup.title, "categoria": dup.category,
+                    "precio": float(dup.price) if dup.price is not None else None}
+        item = wishlist.create(self.db, url=url, title=nombre, price=wishlist.parse_price(precio), currency=moneda,
+                               priority=max(1, min(3, prioridad or 2)), notes=notas or "",
+                               target_price=wishlist.parse_price(precio_objetivo), source="jarvis", enqueue=False)
+        try:
+            wishlist.enrich(self.db, item, keep_title=bool((nombre or "").strip()))
+        except Exception:  # noqa: BLE001  se termina en segundo plano
+            self.db.rollback()
+            log.warning("No se pudo completar el deseo %s al momento", item.id, exc_info=True)
+            item = self.db.get(type(item), item.id)
+            jobs.enqueue(self.db, "wishlist_enrich", {"id": str(item.id), "keep_title": bool((nombre or "").strip())})
+            self.db.commit()
+        price = f" · {wishlist._fmt(item.price, item.currency)}" if item.price is not None else ""
+        self.actions.append(ChatAction(tool="anadir_deseo", link=f"/deseos?d={item.id}",
+                                       summary=f"Añadió «{item.title[:60]}» a tu lista de deseos ({item.category}{price})"))
+        return {"ok": True, "id": str(item.id), "nombre": item.title, "categoria": item.category,
+                "tipo": item.subcategory, "tienda": item.store,
+                "precio": float(item.price) if item.price is not None else None, "moneda": item.currency,
+                "aviso": item.enrich_error}
+
+    def t_cambiar_deseo(self, deseo: str, estado: str | None = None, precio: float | None = None,
+                        precio_objetivo: float | None = None, prioridad: int | None = None, categoria: str | None = None,
+                        notas: str | None = None) -> dict:
+        from datetime import UTC
+
+        from app.models import WISH_CATEGORIES, WishlistItem
+        from app.services import wishlist
+
+        item = None
+        try:
+            item = self.db.get(WishlistItem, uuid.UUID(deseo))
+        except ValueError:
+            matches = wishlist.find(self.db, deseo)
+            if len(matches) > 1:
+                return {"varios": [{"id": str(m.id), "nombre": m.title, "tienda": m.store} for m in matches[:8]],
+                        "aviso": "Hay varios: pregunta cuál o usa su id"}
+            item = matches[0] if matches else None
+        if item is None:
+            return {"error": f"No encuentro «{deseo}» en la lista de deseos"}
+        if precio is not None:
+            item.price = wishlist.parse_price(precio)
+            wishlist.record_price(item, item.price, "manual")
+        if precio_objetivo is not None:
+            item.target_price = wishlist.parse_price(precio_objetivo) if precio_objetivo > 0 else None
+        if prioridad:
+            item.priority = max(1, min(3, prioridad))
+        if categoria:
+            match = next((c for c in WISH_CATEGORIES if c.lower() == categoria.strip().lower()), None)
+            if match is None:
+                return {"error": f"Categorías válidas: {', '.join(WISH_CATEGORIES)}"}
+            item.category, item.category_source = match, "manual"
+        if notas:
+            item.notes = (item.notes + "\n" + notas.strip()).strip()
+        if estado and estado != item.status:
+            item.status = estado
+            item.bought_at = datetime.now(UTC) if estado == "bought" else None
+            item.bought_price = item.price if estado == "bought" else None
+        self.db.commit()
+        label = {"bought": "Marcó como comprado", "dropped": "Quitó de la lista", "wanted": "Actualizó"}[item.status]
+        self.actions.append(ChatAction(tool="cambiar_deseo", summary=f"{label} «{item.title[:60]}»",
+                                       link=f"/deseos?d={item.id}"))
+        return {"ok": True, "nombre": item.title, "estado": item.status, "categoria": item.category,
+                "precio": float(item.price) if item.price is not None else None}
 
     def t_metricas(self, rango: str | None = None, desde: str | None = None, hasta: str | None = None) -> dict:
         from app.routers.life import metrics
