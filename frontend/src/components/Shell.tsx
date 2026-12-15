@@ -14,6 +14,7 @@ import {
   Search,
   Settings,
   Sparkles,
+  Target,
   UsersRound,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
@@ -28,13 +29,14 @@ import { cx, Sheet } from "./ui";
 // Navegación de la aplicación.
 //   General     lo del día a día: Jarvis, agenda, tareas, correo y documentos
 //   Biblioteca  lo que guardas: notas, diario, personas y proyectos
-// En el móvil, las cinco de General van en la barra de abajo y la Biblioteca detrás de «Más».
+// En el móvil, las cuatro primeras de General van en la barra de abajo; el resto y la Biblioteca, detrás de «Más».
 type NavItem = { to: string; label: string; icon: typeof Sparkles; end?: boolean; match?: string[] };
 
 const GENERAL: NavItem[] = [
   { to: "/", label: "Jarvis", icon: Sparkles, end: true, match: ["/hoy", "/buscar"] },
   { to: "/calendario", label: "Agenda", icon: CalendarDays },
   { to: "/tareas", label: "Tareas", icon: CheckSquare },
+  { to: "/rutina", label: "Rutina", icon: Target },
   { to: "/bandeja", label: "Correo", icon: Inbox },
   { to: "/documentos", label: "Documentos", icon: FileText },
 ];
@@ -46,12 +48,16 @@ const LIBRARY: NavItem[] = [
   { to: "/proyectos", label: "Proyectos", icon: FolderKanban },
 ];
 
+const DOCK = GENERAL.slice(0, 4);
+const MORE = [...GENERAL.slice(4), ...LIBRARY];
+
 const SECTION_LABEL: Record<string, string> = {
   "": "Jarvis",
   hoy: "Jarvis",
   buscar: "Búsqueda",
   calendario: "Agenda",
   tareas: "Tareas",
+  rutina: "Rutina",
   bandeja: "Correo",
   documentos: "Documentos",
   notas: "Notas",
@@ -136,10 +142,10 @@ function DockLink({ item, badge }: { item: NavItem; badge?: number }) {
 
 // Móvil: la Biblioteca (notas, diario, personas, proyectos) no cabe en la barra de abajo,
 // así que va detrás de «Más», que se marca activo cuando estás en una de esas secciones.
-function DockMore() {
+function DockMore({ badge }: { badge?: number }) {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
-  const active = LIBRARY.some((n) => pathname === n.to || pathname.startsWith(`${n.to}/`));
+  const active = MORE.some((n) => pathname === n.to || pathname.startsWith(`${n.to}/`));
   useEffect(() => setOpen(false), [pathname]);
   return (
     <>
@@ -153,10 +159,11 @@ function DockMore() {
         {active && <span aria-hidden className="absolute inset-x-2 inset-y-1 rounded-xl bg-white/[0.07]" />}
         <LayoutGrid size={20} strokeWidth={active ? 2.2 : 1.7} className={cx("relative", active && "text-cobalt")} />
         <span className="relative">Más</span>
+        {!!badge && <span className="absolute top-1.5 left-[calc(50%+6px)] size-2 rounded-full bg-cobalt" aria-label={`${badge} correos por atender`} />}
       </button>
-      <Sheet open={open} onClose={() => setOpen(false)} title="Biblioteca">
-        <nav aria-label="Biblioteca" className="grid grid-cols-2 gap-2">
-          {[...LIBRARY, { to: "/ajustes", label: "Ajustes", icon: Settings }].map((n) => {
+      <Sheet open={open} onClose={() => setOpen(false)} title="Más secciones">
+        <nav aria-label="Más secciones" className="grid grid-cols-2 gap-2">
+          {[...MORE, { to: "/ajustes", label: "Ajustes", icon: Settings }].map((n) => {
             const Icon = n.icon;
             const here = pathname === n.to || pathname.startsWith(`${n.to}/`);
             return (
@@ -191,7 +198,7 @@ function Breadcrumbs() {
             {label}
           </NavLink>
           <ChevronRight size={14} className="shrink-0 text-faint" />
-          <span className="truncate font-medium text-ink">{DETAIL_LABEL[section] ?? detail}</span>
+          <span className="truncate font-medium text-ink">{(section === "rutina" ? ({ metricas: "Métricas", habitos: "Hábitos" } as Record<string, string>)[detail] : DETAIL_LABEL[section]) ?? detail}</span>
         </>
       ) : (
         <span className="font-medium text-ink">{label}</span>
@@ -353,10 +360,10 @@ export default function Shell({ children }: { children: ReactNode }) {
       {/* Barra de abajo (móvil) */}
       <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
         <nav aria-label="Secciones" className="chrome pointer-events-auto mx-auto flex max-w-md items-stretch rounded-2xl px-1">
-          {GENERAL.map((n) => (
-            <DockLink key={n.to} item={n} badge={n.to === "/bandeja" ? attention : undefined} />
+          {DOCK.map((n) => (
+            <DockLink key={n.to} item={n} />
           ))}
-          <DockMore />
+          <DockMore badge={attention} />
         </nav>
       </div>
 

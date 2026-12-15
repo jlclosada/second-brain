@@ -128,6 +128,10 @@ def load_habit_data(db: Session, habits: list[Habit], first: date, last: date,
         if minutes is None:
             minutes = minutes_by_category_day(entries_between(db, day_start(first), day_start(last + timedelta(days=1))),
                                               first, last)
+        if any(h.category == "sueno" for h in linked):
+            # El sueño cuenta entero para el día en que te despiertas, no partido en la medianoche.
+            minutes = {k: v for k, v in minutes.items() if k[0] != "sueno"}
+            minutes.update({("sueno", d): n["minutes"] for d, n in nights(db, first, last).items()})
         for h in linked:
             for (cat, day), mins in minutes.items():
                 if cat != h.category or mins <= 0:

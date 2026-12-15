@@ -17,6 +17,7 @@ import {
   Send,
   Sparkles,
   Square,
+  Target,
   Video,
   UserRound,
   Volume2,
@@ -38,6 +39,7 @@ import { TaskRow, TaskSheet } from "../components/TaskParts";
 import { colorVar, cx } from "../components/ui";
 import { api, streamChat, type CalEvent, type ChatAction, type PersonCard, type Task } from "../lib/api";
 import { ago, capitalize, fmt, time } from "../lib/dates";
+import RoutineCard from "../components/life/RoutineCard";
 import { GoLink, Page } from "../lib/nav";
 import { readAloudPref, setReadAloudPref, useVoice } from "../lib/voice";
 
@@ -77,7 +79,7 @@ const TOOL_LABEL: Record<string, string> = {
   apuntar_sobre_persona: "Apuntándolo en su ficha",
 };
 
-const SUGGESTIONS = ["¿Qué tengo hoy?", "Resume los correos que debo contestar", "Ponme el dentista el jueves a las 10", "¿Qué tengo pendiente en Verifactu?"];
+const SUGGESTIONS = ["¿Qué tengo hoy?", "¿Cómo voy esta semana con mis hábitos?", "Resume los correos que debo contestar", "Ponme el dentista el jueves a las 10"];
 
 const STORE = "jarvis:conversacion";
 const load = (): { id?: string; messages: Message[] } => {
@@ -777,6 +779,10 @@ export default function JarvisPage() {
 
           <Card title="Lo que he hecho" icon={<FolderSync size={15} />} className="md:col-span-3" i={1}>
             <ActivityCard filedToday={filedToday} />
+          </Card>
+
+          <Card title="Rutina" icon={<Target size={15} />} className="md:col-span-6" i={2} action={<SeeAll to="/rutina" label="Abrir" />}>
+            <RoutineCard />
           </Card>
 
           <Card

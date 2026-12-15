@@ -212,3 +212,27 @@ def test_bedtime_nudge():
         # Pasada la medianoche con objetivo 00:15, el aviso es el de las 23:45 del día anterior.
         bedtime_nudge(db, base.replace(hour=23, minute=50), {"bedtime_target": "00:15"})
         assert db.query(Notification).count() == 2
+
+
+def test_sleep_habit_counts_whole_night(client):
+    h = _habit(client, name="Dormir", kind="duration", target=420, category="sueno")
+    _backdate(h["id"], 2)
+    tz = life.tz()
+    yesterday = _today() - timedelta(days=1)
+    bed = datetime.combine(yesterday - timedelta(days=1), datetime.min.time(), tzinfo=tz).replace(hour=23)
+    with SessionLocal() as db:
+        db.add(TimeEntry(category="sueno", started_at=bed, ended_at=bed + timedelta(hours=7, minutes=30), source="manual"))
+        db.commit()
+    m = client.get(f"/api/life/metrics?start={yesterday - timedelta(days=1)}&end={yesterday}").json()
+    states = {d["date"]: d["state"] for d in m["habits"][0]["series"]}
+    assert states[str(yesterday)] == "done"
+    assert states[str(yesterday - timedelta(days=1))] == "missed"
+
+
+def test_count_habit_subtract_floors_at_zero(client):
+    h = _habit(client, name="Agua", kind="count", target=8)
+    today = _today()
+    client.put(f"/api/life/habits/{h['id']}/log/{today}", json={"value": 2, "add": True})
+    r = client.put(f"/api/life/habits/{h['id']}/log/{today}", json={"value": -5, "add": True})
+    assert r.json()["value"] == 0
+    assert client.put(f"/api/life/habits/{h['id']}/log/{today}", json={"value": -1}).status_code == 422

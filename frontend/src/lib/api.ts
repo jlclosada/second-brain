@@ -215,7 +215,16 @@ export type Me = {
   ai_enabled: boolean;
   timezone: string;
   session_id: string;
-  prefs: { default_event_reminder: number; briefing_hour: number; expiry_warning_days: number[]; default_calendar_id?: string; name?: string };
+  prefs: {
+    default_event_reminder: number;
+    briefing_hour: number;
+    expiry_warning_days: number[];
+    default_calendar_id?: string;
+    name?: string;
+    bedtime_target?: string;
+    wake_target?: string;
+    sleep_hours_target?: number;
+  };
 };
 export type SessionInfo = { id: string; created_at: string; last_seen_at: string; ip: string | null; user_agent: string | null; current: boolean };
 export type AuditEntry = { at: string; action: string; ip: string | null; detail: Record<string, unknown> };
@@ -367,7 +376,7 @@ export class ApiError extends Error {
 
 const CSRF = { "X-Requested-With": "segundo-cerebro" };
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const method = (init.method ?? "GET").toUpperCase();
   const headers = new Headers(init.headers);
   if (method !== "GET") headers.set("X-Requested-With", CSRF["X-Requested-With"]);
@@ -392,13 +401,13 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return res.status === 204 ? (undefined as T) : res.json();
 }
 
-const send = (method: string, body?: unknown): RequestInit => ({
+export const send = (method: string, body?: unknown): RequestInit => ({
   method,
   headers: body === undefined ? undefined : { "Content-Type": "application/json" },
   body: body === undefined ? undefined : JSON.stringify(body),
 });
 
-const qs = (params: Record<string, string | number | boolean | undefined | null>) => {
+export const qs = (params: Record<string, string | number | boolean | undefined | null>) => {
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== "") p.set(k, String(v));
   const s = p.toString();

@@ -66,10 +66,17 @@ class HabitUpdate(BaseModel):
 
 
 class HabitLogIn(BaseModel):
-    value: float | None = Field(default=None, ge=0, le=100_000)
+    # Con add=true se suma al valor del día (negativo para quitar).
+    value: float | None = Field(default=None, ge=-100_000, le=100_000)
     add: bool = False
     skipped: bool = False
     note: str | None = Field(default=None, max_length=1000)
+
+    @model_validator(mode="after")
+    def _check(self):
+        if not self.add and self.value is not None and self.value < 0:
+            raise ValueError("El valor no puede ser negativo")
+        return self
 
 
 class TimeEntryIn(BaseModel):
