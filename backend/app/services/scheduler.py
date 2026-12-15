@@ -19,7 +19,10 @@ log = logging.getLogger(__name__)
 SCHEDULER_LOCK = 727275
 # Un aviso que llega con más retraso que esto ya no se envía (p. ej. el PC estaba apagado).
 LATE_LIMIT = timedelta(minutes=30)
-DEFAULT_PREFS = {"default_event_reminder": 15, "briefing_hour": 8, "expiry_warning_days": [30, 7, 1, 0]}
+DEFAULT_PREFS = {"default_event_reminder": 15, "briefing_hour": 8, "expiry_warning_days": [30, 7, 1, 0],
+                 "bedtime_target": "23:30", "wake_target": "07:30", "sleep_hours_target": 7.5,
+                 "work_days": [0, 1, 2, 3, 4], "work_start": "09:00", "work_end": "18:00", "gap_alerts": True,
+                 "min_gap_minutes": 25}
 
 
 def prefs(db: Session) -> dict:
@@ -123,6 +126,68 @@ def morning(db: Session, now: datetime, p: dict) -> None:
                    key=f"expiry:{item.id}:{target.isoformat()}")
 
 
+def bedtime_nudge(db: Session, now: datetime, p: dict) -> None:
+    """Media hora antes de tu hora de acostarte: un aviso para ir cerrando el día."""
+    from app.models import TimeEntry
+
+    tz = get_settings().tz
+    local = now.astimezone(tz)
+    h, m = map(int, str(p.get("bedtime_target", "23:30")).split(":"))
+    bedtime = local.replace(hour=h, minute=m, second=0, microsecond=0)
+    if bedtime - local > timedelta(hours=12):
+        bedtime -= timedelta(days=1)
+    elif local - bedtime > timedelta(hours=12):
+        bedtime += timedelta(days=1)
+    alert_at = bedtime - timedelta(minutes=30)
+    if not (alert_at <= local <= alert_at + LATE_LIMIT):
+        return
+    asleep = db.scalar(select(TimeEntry).where(TimeEntry.ended_at.is_(None), TimeEntry.category == "sueno"))
+    if asleep:
+        return
+    notify(db, kind="routine", title=f"A las {bedtime.strftime('%H:%M')}, a dormir",
+           body="Ve cerrando el día. Cuando te acuestes, pulsa «Me voy a dormir» en Rutina.",
+           url="/rutina", key=f"bedtime:{bedtime.date().isoformat()}")
+
+
+def gap_alerts(db: Session, now: datetime, p: dict) -> None:
+    """Cuando empieza un hueco libre de al menos media hora, Jarvis te dice qué hacer en él."""
+    if not p.get("gap_alerts", True):
+        return
+    from app.services import life, planner
+
+    if life.running(db) is not None:
+        return  # estás con algo: no molestar
+    local = now.astimezone(get_settings().tz)
+    gaps, _ = planner.find_gaps(db, local.date(), now, clip=False)
+    current = next((g for g in gaps if local - timedelta(minutes=10) <= g.start <= local + timedelta(minutes=2)
+                    and (g.end - local) >= timedelta(minutes=30)), None)
+    if current is None:
+        return
+    planner.recommend(db, gaps, local.date(), local)
+    # Lo que proponer lo decide Claude (si hay clave); si no responde, las reglas.
+    from app.services import coach
+
+    live, _ = planner.find_gaps(db, local.date(), now)
+    headline = None
+    if live and live[0].end == current.end:
+        live[0].suggestions = current.suggestions
+        _, plan = coach.plan_for(db, live, local.date(), local, wait=True)
+        if plan:
+            coach.apply(live, plan)
+            current.suggestions = live[0].suggestions
+            headline = plan.get("headline")
+    if not current.suggestions:
+        return
+    first = current.suggestions[0]
+    others = ", ".join(s.title for s in current.suggestions[1:3])
+    until = current.end.strftime("%H:%M")
+    left = int((current.end - local).total_seconds() // 60)
+    length = f"{left // 60} h {left % 60:02d}" if left >= 60 else f"{left} min"
+    body = headline or (f"{first.title} ({first.minutes} min). {first.reason}." + (f" También: {others}." if others else ""))
+    notify(db, kind="gap", title=f"Tienes {length} libres hasta las {until}", body=body, url="/rutina",
+           key=f"gap:{current.start.isoformat()}")
+
+
 def calendar_sync(db: Session, now: datetime) -> None:
     every = timedelta(minutes=get_settings().calendar_sync_minutes)
     for cal in db.scalars(select(Calendar).where(Calendar.source == "ics", Calendar.enabled.is_(True))):
@@ -164,6 +229,8 @@ def tick(db: Session, now: datetime | None = None) -> None:
         lambda: event_alerts(db, now, p["default_event_reminder"]),
         lambda: task_alerts(db, now),
         lambda: morning(db, now, p),
+        lambda: bedtime_nudge(db, now, p),
+        lambda: gap_alerts(db, now, p),
         lambda: calendar_sync(db, now),
         lambda: integrations_sync(db, now),
         lambda: memory_sync(db, now),

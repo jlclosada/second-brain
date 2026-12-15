@@ -59,6 +59,29 @@ ver tus eventos en el calendario del móvil.
 **Tareas.** Hoy, próximas, sin fecha, todas y hechas. Fecha y hora, prioridad, repetición (al
 completarla salta a la siguiente fecha), etiquetas y proyecto.
 
+**Rutina.** Tu día a día medido, para cumplir lo que te propones:
+- **Hábitos** (deporte, aprender, leer, agua, amigos…): hecho o no, minutos o veces al día; todos los
+  días, algunos días o N veces por semana. Un toque para marcarlos, rachas, y «saltar hoy» sin romper la
+  racha. Si enlazas un hábito con una categoría de la bitácora, el tiempo apuntado ahí lo completa solo.
+- **Bitácora de horas**: cronómetro con un toque (Trabajo, Deporte, Aprender, Amigos, Hobby…), tramos a
+  mano y una franja del día de 0 a 24 h con tu agenda encima. «Me voy a dormir» y «Me he levantado»
+  apuntan tu sueño; media hora antes de tu hora de acostarte te llega un aviso.
+- **Métricas** por semana, mes, trimestre o año: cumplimiento y su evolución, días perfectos, rachas,
+  sueño medio y hora media de acostarte, horas por categoría y un mapa de calor de todo el año.
+- **Huecos libres en tiempo real**: cruza tu agenda con tu horario (te levantas, trabajas, te acuestas) y te
+  enseña los ratos libres que te quedan hoy, con qué hacer en cada uno: el hábito pendiente que encaja a esa
+  hora, la tarea que vence, un rato de estudio, un bloque de foco o una pausa. Lo decide Claude con tus
+  objetivos y retos de 2027 (los escribes en Rutina → Hábitos) y todo tu contexto. Un toque para reservarlo en el calendario o
+  empezarlo ya. Cuando empieza un hueco de media hora o más, te avisa en el móvil con la mejor opción.
+- Jarvis lo maneja hablando: «he ido al gimnasio 45 minutos», «me voy a la cama», «¿cómo voy esta semana?»,
+  «¿qué hago ahora?».
+
+**Aprendizaje (nuevo trabajo).** Para estar a tope desde el primer día: temas a dominar con tu nivel de hoy
+y el objetivo (0 «ni idea» a 5 «lo enseño»), recursos y horas de estudio (el botón ▶ cronometra la sesión y
+suma al tema); lo que aprendes cada día, dudas para preguntar al equipo, conceptos que se repasan con
+repetición espaciada (tarjetas: otra vez, difícil, bien, fácil) y el plan 30/60/90 desde el día que empiezas.
+Jarvis lo usa para proponerte qué estudiar en los huecos y apunta lo que le cuentes.
+
 **Notas y diario.** Notas en Markdown con enlaces `[[Otra nota]]` (con autocompletado) y la lista
 de notas que te mencionan. Una entrada de diario por día que se guarda sola.
 

@@ -17,6 +17,7 @@ from app.config import get_settings
 from app.db import SessionLocal, engine
 from app.services import (  # noqa: F401  registran sus trabajos
     calendar,
+    coach,
     downloads,
     github,
     google,
