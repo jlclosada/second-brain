@@ -65,6 +65,8 @@ def test_tools_fit_claude_strict_limits():
 
     total = sum(unions(t["input_schema"]) for t in assistant.TOOLS if t["strict"])
     assert total <= assistant.MAX_STRICT_UNIONS, total
+    # Y como mucho 20 herramientas estrictas.
+    assert sum(1 for t in assistant.TOOLS if t["strict"]) <= assistant.MAX_STRICT_TOOLS
     for t in assistant.TOOLS:
         if t["strict"]:
             assert set(t["input_schema"]["required"]) == set(t["input_schema"]["properties"]), t["name"]
