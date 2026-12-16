@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import UTC, date, datetime
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field, field_validator
@@ -120,6 +121,15 @@ def week(start: date | None = None, db: Session = Depends(get_db)):
     return panel.week_view(db, start or life.today())
 
 
+@router.get("/range")
+def date_range(start: date, end: date, db: Session = Depends(get_db)):
+    """Agenda y tareas día a día (hasta 6 semanas): para las vistas de día, semana y mes."""
+    try:
+        return panel.range_view(db, start, end)
+    except PanelError as e:
+        raise _bad(e) from e
+
+
 @router.get("/year/{year}")
 def year(year: int, db: Session = Depends(get_db)):
     if not 2000 <= year <= 2100:
@@ -148,6 +158,23 @@ def save_settings(data: SettingsIn, db: Session = Depends(get_db)):
         if k in changes:
             changes[k] = changes[k].strip()
     return panel.save_panel_prefs(db, changes)
+
+
+class CardSlot(BaseModel):
+    id: str = Field(max_length=40, pattern=r"^[a-z0-9-]+$")
+    span: int = Field(ge=2, le=12)
+    rows: int = Field(default=1, ge=1, le=3)
+    hidden: bool = False
+
+
+class LayoutIn(BaseModel):
+    cards: list[CardSlot] = Field(max_length=40)
+
+
+@router.put("/layout/{tab}")
+def save_layout(tab: Literal["hoy", "ano"], data: LayoutIn, db: Session = Depends(get_db)):
+    """Qué tarjetas ves, en qué orden y de qué tamaño. Sin tarjetas: vuelve a la disposición de serie."""
+    return panel.save_layout(db, tab, [c.model_dump() for c in data.cards])
 
 
 class ThemeIn(BaseModel):

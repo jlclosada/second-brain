@@ -169,3 +169,16 @@ def test_rules_understand_abbreviated_weekdays():
     assert (w.day.isoformat(), w.rest) == ("2026-12-21", "gimnasio")
     # Sin hora, «mar» no es martes.
     assert parse("comprar mar", now).day is None
+
+
+def test_range_and_layout(client):
+    today = _today()
+    r = client.get(f"/api/panel/range?start={today.isoformat()}&end={(today + timedelta(days=41)).isoformat()}")
+    assert r.status_code == 200 and len(r.json()["days"]) == 42
+    assert client.get(f"/api/panel/range?start={today.isoformat()}&end={(today + timedelta(days=60)).isoformat()}").status_code == 422
+    cards = [{"id": "jarvis", "span": 8, "rows": 1}, {"id": "agua", "span": 2, "hidden": True}]
+    assert client.put("/api/panel/layout/hoy", json={"cards": cards}).status_code == 200
+    saved = client.get("/api/auth/me").json()["prefs"]["panel_layout"]["hoy"]
+    assert saved[1] == {"id": "agua", "span": 2, "rows": 1, "hidden": True}
+    assert client.put("/api/panel/layout/hoy", json={"cards": [{"id": "x", "span": 20}]}).status_code == 422
+    assert client.put("/api/panel/layout/otra", json={"cards": []}).status_code == 422

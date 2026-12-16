@@ -138,7 +138,7 @@ export default function NotePage() {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => go("/?q=" + encodeURIComponent(`Resume la nota «${n.title}»`), "nav-forward")}
+            onClick={() => go("/jarvis?q=" + encodeURIComponent(`Resume la nota «${n.title}»`), "nav-forward")}
             className="self-start"
           >
             Preguntar a Jarvis sobre esta nota

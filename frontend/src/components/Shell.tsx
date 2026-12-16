@@ -37,8 +37,8 @@ import { cx, Sheet } from "./ui";
 type NavItem = { to: string; label: string; icon: typeof Sparkles; end?: boolean; match?: string[] };
 
 const GENERAL: NavItem[] = [
-  { to: "/", label: "Jarvis", icon: Sparkles, end: true, match: ["/hoy", "/buscar"] },
-  { to: "/panel", label: "Panel", icon: LayoutDashboard },
+  { to: "/", label: "Inicio", icon: LayoutDashboard, end: true, match: ["/hoy", "/panel"] },
+  { to: "/jarvis", label: "Jarvis", icon: Sparkles, match: ["/buscar"] },
   { to: "/calendario", label: "Agenda", icon: CalendarDays },
   { to: "/tareas", label: "Tareas", icon: CheckSquare },
   { to: "/rutina", label: "Rutina", icon: Target },
@@ -60,9 +60,10 @@ const DOCK = GENERAL.slice(0, 4);
 const MORE = [...GENERAL.slice(4), ...LIBRARY];
 
 const SECTION_LABEL: Record<string, string> = {
-  "": "Jarvis",
+  "": "Inicio",
+  jarvis: "Jarvis",
   hoy: "Jarvis",
-  panel: "Panel",
+  panel: "Inicio",
   buscar: "Búsqueda",
   calendario: "Agenda",
   tareas: "Tareas",

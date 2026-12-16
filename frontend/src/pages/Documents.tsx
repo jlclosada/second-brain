@@ -767,7 +767,7 @@ export default function DocumentsPage() {
                   Limpiar filtros
                 </Button>
                 {q && (
-                  <Button size="sm" onClick={() => go(`/?q=${encodeURIComponent(`Busca en mis documentos: ${q}`)}`)}>
+                  <Button size="sm" onClick={() => go(`/jarvis?q=${encodeURIComponent(`Busca en mis documentos: ${q}`)}`)}>
                     <Sparkles size={14} /> Preguntar a Jarvis
                   </Button>
                 )}

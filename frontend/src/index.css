@@ -535,3 +535,19 @@ kbd,
 .panel-accent-btn:hover {
   filter: brightness(1.08);
 }
+
+/* Rejilla configurable del panel: cada tarjeta dice cuántas columnas (de 12) y filas ocupa. */
+@media (min-width: 640px) {
+  .panel-slot {
+    grid-column: span var(--sm-span) / span var(--sm-span);
+  }
+}
+@media (min-width: 1024px) {
+  .panel-slot {
+    grid-column: span var(--span) / span var(--span);
+    grid-row: span var(--rows) / span var(--rows);
+  }
+}
+.panel-editing > div:first-child {
+  filter: saturate(0.85);
+}

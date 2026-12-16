@@ -7,9 +7,9 @@ import { Loading } from "./components/ui";
 import { api } from "./lib/api";
 import { applyTheme, type Theme } from "./lib/panel";
 import LoginPage from "./pages/Login";
-import JarvisPage from "./pages/Jarvis";
+import PanelPage from "./pages/Panel";
 
-// Jarvis carga al instante; el resto de secciones se descargan al abrirlas.
+// El panel (la portada) carga al instante; el resto de secciones se descargan al abrirlas.
 const CalendarPage = lazy(() => import("./pages/Calendar"));
 const CoachPage = lazy(() => import("./pages/Coach"));
 const DocumentPage = lazy(() => import("./pages/DocumentDetail"));
@@ -23,7 +23,7 @@ const PersonPage = lazy(() => import("./pages/PersonDetail"));
 const ProjectPage = lazy(() => import("./pages/ProjectDetail"));
 const ProjectsPage = lazy(() => import("./pages/Projects"));
 const LearningPage = lazy(() => import("./pages/Learning"));
-const PanelPage = lazy(() => import("./pages/Panel"));
+const JarvisPage = lazy(() => import("./pages/Jarvis"));
 const RoutinePage = lazy(() => import("./pages/Routine"));
 const SearchPage = lazy(() => import("./pages/Search"));
 const SettingsPage = lazy(() => import("./pages/Settings"));
@@ -55,7 +55,8 @@ export default function App() {
     <Shell>
       <Suspense fallback={<Loading />}>
         <Routes>
-          <Route path="/" element={<JarvisPage />} />
+          <Route path="/" element={<PanelPage />} />
+          <Route path="/jarvis" element={<JarvisPage />} />
           <Route path="/hoy" element={<Navigate to="/" replace />} />
           <Route path="/memoria" element={<Navigate to="/" replace />} />
           <Route path="/bandeja" element={<InboxPage />} />
@@ -71,7 +72,7 @@ export default function App() {
           <Route path="/personas/:id" element={<PersonPage />} />
           <Route path="/proyectos" element={<ProjectsPage />} />
           <Route path="/proyectos/:id" element={<ProjectPage />} />
-          <Route path="/panel" element={<PanelPage />} />
+          <Route path="/panel" element={<Navigate to="/" replace />} />
           <Route path="/deseos" element={<WishlistPage />} />
           <Route path="/aprender" element={<LearningPage />} />
           <Route path="/coach" element={<CoachPage />} />

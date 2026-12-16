@@ -29,7 +29,7 @@ export function Card({
       initial={{ opacity: 0, y: 14, scale: 0.99 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ delay: 0.035 * i, type: "spring", stiffness: 170, damping: 22 }}
-      className={cx("panel-card flex min-w-0 flex-col p-5", hero && "panel-card-hero", className)}
+      className={cx("panel-card flex h-full min-w-0 flex-col p-5", hero && "panel-card-hero", className)}
     >
       {title && (
         <header className="mb-4 flex items-center gap-2.5">
