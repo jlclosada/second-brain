@@ -9,6 +9,7 @@ import {
   FileText,
   FolderKanban,
   GraduationCap,
+  Heart,
   Inbox,
   LayoutDashboard,
   LayoutGrid,
@@ -31,7 +32,7 @@ import { cx, Sheet } from "./ui";
 
 // Navegación de la aplicación.
 //   General     lo del día a día: Jarvis, agenda, tareas, correo y documentos
-//   Biblioteca  lo que guardas: notas, diario, personas y proyectos
+//   Biblioteca  lo que guardas: notas, diario, personas, proyectos y deseos
 // En el móvil, las cuatro primeras de General van en la barra de abajo; el resto y la Biblioteca, detrás de «Más».
 type NavItem = { to: string; label: string; icon: typeof Sparkles; end?: boolean; match?: string[] };
 
@@ -52,6 +53,7 @@ const LIBRARY: NavItem[] = [
   { to: "/diario", label: "Diario", icon: BookOpen },
   { to: "/personas", label: "Personas", icon: UsersRound },
   { to: "/proyectos", label: "Proyectos", icon: FolderKanban },
+  { to: "/deseos", label: "Deseos", icon: Heart },
 ];
 
 const DOCK = GENERAL.slice(0, 4);
@@ -73,6 +75,7 @@ const SECTION_LABEL: Record<string, string> = {
   diario: "Diario",
   proyectos: "Proyectos",
   personas: "Personas",
+  deseos: "Deseos",
   ajustes: "Ajustes",
 };
 

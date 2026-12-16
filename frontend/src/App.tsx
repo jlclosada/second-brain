@@ -28,6 +28,7 @@ const RoutinePage = lazy(() => import("./pages/Routine"));
 const SearchPage = lazy(() => import("./pages/Search"));
 const SettingsPage = lazy(() => import("./pages/Settings"));
 const TasksPage = lazy(() => import("./pages/Tasks"));
+const WishlistPage = lazy(() => import("./pages/Wishlist"));
 
 export default function App() {
   const queryClient = useQueryClient();
@@ -73,6 +74,7 @@ export default function App() {
           <Route path="/panel" element={<PanelPage />} />
           <Route path="/aprender" element={<LearningPage />} />
           <Route path="/coach" element={<CoachPage />} />
+          <Route path="/deseos" element={<WishlistPage />} />
           <Route path="/rutina/*" element={<RoutinePage />} />
           <Route path="/buscar" element={<SearchPage />} />
           <Route path="/asistente" element={<Navigate to="/" replace />} />
