@@ -14,7 +14,16 @@ from sqlalchemy import text  # noqa: E402
 
 from app.db import SessionLocal, engine, migrate  # noqa: E402
 from app.main import app  # noqa: E402
-from app.services import calendar, coach, coaching, downloads, indexing, pipeline, vault  # noqa: E402,F401  registran trabajos
+from app.services import (  # noqa: E402,F401  registran trabajos
+    calendar,
+    coach,
+    coaching,
+    downloads,
+    indexing,
+    pipeline,
+    vault,
+    wishlist,
+)
 from app.services.jobs import run_once  # noqa: E402
 
 CSRF = {"X-Requested-With": "segundo-cerebro"}

@@ -16,7 +16,7 @@ from app.models.system import (
     UserSession,
 )
 from app.models.vault import VaultNote
-from app.models.wishlist import WISH_CATEGORIES, WishItem
+from app.models.wishlist import WISH_CATEGORIES, WISH_STATUSES, WishlistItem
 
 __all__ = [
     "CATEGORIES",
@@ -59,6 +59,7 @@ __all__ = [
     "VaultNote",
     "WHEEL_AREAS",
     "WISH_CATEGORIES",
+    "WISH_STATUSES",
     "WheelRating",
-    "WishItem",
+    "WishlistItem",
 ]

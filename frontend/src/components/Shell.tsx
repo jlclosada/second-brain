@@ -8,8 +8,8 @@ import {
   ChevronRight,
   FileText,
   FolderKanban,
+  Gift,
   GraduationCap,
-  Heart,
   Inbox,
   LayoutDashboard,
   LayoutGrid,
@@ -53,7 +53,7 @@ const LIBRARY: NavItem[] = [
   { to: "/diario", label: "Diario", icon: BookOpen },
   { to: "/personas", label: "Personas", icon: UsersRound },
   { to: "/proyectos", label: "Proyectos", icon: FolderKanban },
-  { to: "/deseos", label: "Deseos", icon: Heart },
+  { to: "/deseos", label: "Deseos", icon: Gift },
 ];
 
 const DOCK = GENERAL.slice(0, 4);
@@ -75,7 +75,7 @@ const SECTION_LABEL: Record<string, string> = {
   diario: "Diario",
   proyectos: "Proyectos",
   personas: "Personas",
-  deseos: "Deseos",
+  deseos: "Lista de deseos",
   ajustes: "Ajustes",
 };
 

@@ -28,6 +28,7 @@ from app.services import (  # noqa: F401  registran sus trabajos
     pipeline,
     scheduler,
     vault,
+    wishlist,
 )
 
 log = logging.getLogger("worker")

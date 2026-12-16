@@ -72,9 +72,9 @@ export default function App() {
           <Route path="/proyectos" element={<ProjectsPage />} />
           <Route path="/proyectos/:id" element={<ProjectPage />} />
           <Route path="/panel" element={<PanelPage />} />
+          <Route path="/deseos" element={<WishlistPage />} />
           <Route path="/aprender" element={<LearningPage />} />
           <Route path="/coach" element={<CoachPage />} />
-          <Route path="/deseos" element={<WishlistPage />} />
           <Route path="/rutina/*" element={<RoutinePage />} />
           <Route path="/buscar" element={<SearchPage />} />
           <Route path="/asistente" element={<Navigate to="/" replace />} />

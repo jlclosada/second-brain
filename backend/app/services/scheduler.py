@@ -274,6 +274,12 @@ def integrations_sync(db: Session, now: datetime) -> None:
     db.commit()
 
 
+def wishlist_prices(db: Session, now: datetime) -> None:
+    from app.services.wishlist import schedule_price_checks
+
+    schedule_price_checks(db, now)
+
+
 def housekeeping(db: Session, now: datetime) -> None:
     jobs.requeue_stale(db)
     jobs.purge_finished(db)
@@ -295,6 +301,7 @@ def tick(db: Session, now: datetime | None = None) -> None:
         lambda: calendar_sync(db, now),
         lambda: integrations_sync(db, now),
         lambda: memory_sync(db, now),
+        lambda: wishlist_prices(db, now),
     ):
         try:
             step()
