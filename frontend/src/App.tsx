@@ -5,6 +5,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import Shell from "./components/Shell";
 import { Loading } from "./components/ui";
 import { api } from "./lib/api";
+import { applyTheme, type Theme } from "./lib/panel";
 import LoginPage from "./pages/Login";
 import JarvisPage from "./pages/Jarvis";
 
@@ -22,6 +23,7 @@ const PersonPage = lazy(() => import("./pages/PersonDetail"));
 const ProjectPage = lazy(() => import("./pages/ProjectDetail"));
 const ProjectsPage = lazy(() => import("./pages/Projects"));
 const LearningPage = lazy(() => import("./pages/Learning"));
+const PanelPage = lazy(() => import("./pages/Panel"));
 const RoutinePage = lazy(() => import("./pages/Routine"));
 const SearchPage = lazy(() => import("./pages/Search"));
 const SettingsPage = lazy(() => import("./pages/Settings"));
@@ -41,6 +43,10 @@ export default function App() {
     window.addEventListener("sb:logout", onLogout);
     return () => window.removeEventListener("sb:logout", onLogout);
   }, [queryClient]);
+
+  // Los colores que elegiste en el panel se aplican a toda la app.
+  const theme = (me.data?.prefs as Record<string, unknown> | undefined)?.theme as Theme | undefined;
+  useEffect(() => applyTheme(theme), [theme]);
 
   if (me.isPending) return null;
   if (!me.data) return <LoginPage onLogin={() => me.refetch()} />;
@@ -65,6 +71,7 @@ export default function App() {
           <Route path="/personas/:id" element={<PersonPage />} />
           <Route path="/proyectos" element={<ProjectsPage />} />
           <Route path="/proyectos/:id" element={<ProjectPage />} />
+          <Route path="/panel" element={<PanelPage />} />
           <Route path="/deseos" element={<WishlistPage />} />
           <Route path="/aprender" element={<LearningPage />} />
           <Route path="/coach" element={<CoachPage />} />
