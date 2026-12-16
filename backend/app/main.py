@@ -29,6 +29,7 @@ from app.routers import (
     search,
     tasks,
     today,
+    wishlist,
 )
 from app.security import CSRF_HEADER
 
@@ -104,7 +105,7 @@ async def security(request: Request, call_next):
 
 
 for module in (auth, documents, search, notes, tasks, calendar, projects, today, notifications, assistant, integrations, memory,
-               people, life, plan, learning, coach):
+               people, life, plan, learning, coach, wishlist):
     app.include_router(module.router)
 app.include_router(calendar.feed_router)
 
