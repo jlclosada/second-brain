@@ -66,7 +66,7 @@ export function EmailRow({ email, dense }: { email: Email; dense?: boolean }) {
             variant="ghost"
             className="text-cobalt"
             onClick={() =>
-              go(`/?q=${encodeURIComponent(`Lee el correo «${email.subject}» de ${sender} (id ${email.id}) y redáctame una respuesta.`)}`, "nav-forward")
+              go(`/jarvis?q=${encodeURIComponent(`Lee el correo «${email.subject}» de ${sender} (id ${email.id}) y redáctame una respuesta.`)}`, "nav-forward")
             }
           >
             <Sparkles size={14} /> Responder con Jarvis

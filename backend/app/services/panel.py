@@ -245,6 +245,9 @@ def plan_for(db: Session, day: date) -> list[dict]:
             "minutes": None if all_day else round((o.ends_at - o.starts_at).total_seconds() / 60),
             "part": "anytime" if all_day else _part_of_day(local.time()),
             "done": o.ends_at <= now, "repeats": bool(o.event.rrule), "color": o.calendar.color,
+            "starts_at": o.starts_at, "ends_at": o.ends_at, "all_day": all_day,
+            # Se puede arrastrar en el calendario si su calendario admite cambios y no se repite.
+            "movable": brain._can_write(o.calendar) and not o.event.rrule,
         })
     tasks = db.scalars(
         select(Item).join(Task, Task.item_id == Item.id).where(
@@ -260,6 +263,7 @@ def plan_for(db: Session, day: date) -> list[dict]:
             "time": t.due_time.strftime("%H:%M") if t.due_time else None, "minutes": None,
             "part": _part_of_day(t.due_time), "done": t.done_at is not None, "repeats": bool(t.rrule),
             "overdue": t.due_date is not None and t.due_date < day and t.done_at is None, "priority": t.priority,
+            "due_date": t.due_date, "movable": not t.rrule,
         })
     out.sort(key=lambda x: (x["time"] is None, x["time"] or "", x["kind"] != "event", x["title"].lower()))
     return out
@@ -380,6 +384,27 @@ def week_view(db: Session, first: date) -> dict:
         d = first + timedelta(days=i)
         days.append({"date": d, "items": plan_for(db, d)})
     return {"start": first, "end": last, "today": life.today(), "days": days}
+
+
+def range_view(db: Session, first: date, last: date) -> dict:
+    if last < first or (last - first).days > 42:
+        raise PanelError("Rango de fechas no válido")
+    days = [first + timedelta(days=i) for i in range((last - first).days + 1)]
+    return {"start": first, "end": last, "today": life.today(), "days": [{"date": d, "items": plan_for(db, d)} for d in days]}
+
+
+# ── Disposición de las tarjetas ───────────────────────────────────────────
+
+
+def save_layout(db: Session, tab: str, cards: list[dict]) -> dict:
+    account = get_account(db)
+    prefs = dict(account.prefs or {})
+    layout = dict(prefs.get("panel_layout") or {})
+    layout[tab] = cards
+    prefs["panel_layout"] = layout
+    account.prefs = prefs
+    db.commit()
+    return layout
 
 
 # ── Tu año en días ────────────────────────────────────────────────────────

@@ -579,6 +579,6 @@ export function itemPath(kind: Kind, id: string, title?: string, category?: stri
       return `/bandeja?correo=${id}`;
     case "vault":
       // La memoria no se navega: se le pregunta a Jarvis.
-      return `/?q=${encodeURIComponent(`Resúmeme mi nota «${title ?? id}» y lo importante que debo saber`)}`;
+      return `/jarvis?q=${encodeURIComponent(`Resúmeme mi nota «${title ?? id}» y lo importante que debo saber`)}`;
   }
 }

@@ -42,7 +42,7 @@ export function WordCard({ prefs, wheel, onPlan }: { prefs: PanelPrefs; wheel: W
   };
   const year = planYear();
   return (
-    <Card hero title={`Mi palabra para ${year}`} icon={<Compass size={15} />} className="lg:col-span-7" i={0}>
+    <Card hero title={`Mi palabra para ${year}`} icon={<Compass size={15} />} i={0}>
       {editing ? (
         <div className="flex flex-col gap-3">
           <input autoFocus value={word} maxLength={40} onChange={(e) => setWord(e.target.value)} onKeyDown={(e) => e.key === "Enter" && save()} placeholder="Constancia" aria-label="Tu palabra del año" className={cx(inputCls, "h-14 font-display text-2xl font-bold")} />
@@ -112,7 +112,7 @@ export function WheelCard({ wheel }: { wheel: Wheel }) {
   };
 
   return (
-    <Card title="Rueda de la vida" icon={<Target size={15} />} meta={wheel.average ? `media ${String(wheel.average).replace(".", ",")}` : undefined} className="lg:col-span-5 lg:row-span-2" i={1}>
+    <Card title="Rueda de la vida" icon={<Target size={15} />} meta={wheel.average ? `media ${String(wheel.average).replace(".", ",")}` : undefined} i={1}>
       <div className="flex flex-1 items-center justify-center">
         <svg viewBox={`-50 -20 ${size + 100} ${size + 40}`} className="w-full max-w-[30rem]" role="img" aria-label="Tu rueda de la vida">
           {[2, 4, 6, 8, 10].map((r) => (
@@ -205,7 +205,7 @@ export function RateCard({ wheel }: { wheel: Wheel }) {
     }
   };
   return (
-    <Card title="Puntúa cada área, de 1 a 10" icon={<Activity size={15} />} meta="pulsa una barra" className="lg:col-span-7" i={2}>
+    <Card title="Puntúa cada área, de 1 a 10" icon={<Activity size={15} />} meta="pulsa una barra" i={2}>
       <div className="grid gap-x-8 gap-y-1 sm:grid-cols-2">
         {wheel.areas.map((a) => (
           <div key={a.key} className="border-b border-white/[0.06] py-2.5">
@@ -293,7 +293,7 @@ export function GoalsCard() {
 
   const goals = (q.data ?? []).filter((g) => !g.archived);
   return (
-    <Card title={`Objetivos para ${year}`} icon={<GoalIcon size={15} />} meta={goals.length ? `${goals.filter((g) => g.status === "done").length}/${goals.length} hechos` : undefined} className="lg:col-span-12" i={3}>
+    <Card title={`Objetivos para ${year}`} icon={<GoalIcon size={15} />} meta={goals.length ? `${goals.filter((g) => g.status === "done").length}/${goals.length} hechos` : undefined} i={3}>
       {q.isPending ? (
         <Loading />
       ) : (
@@ -505,7 +505,7 @@ export function YearDays() {
   }, [q.data]);
 
   return (
-    <Card title={`${year} en días`} icon={<CalendarDays size={15} />} meta={q.data ? `${q.data.logged} con registro` : undefined} className="lg:col-span-12" i={4}>
+    <Card title={`${year} en días`} icon={<CalendarDays size={15} />} meta={q.data ? `${q.data.logged} con registro` : undefined} i={4}>
       <div className="scrollbar-thin overflow-x-auto pb-1">
         <div className="flex min-w-[720px] gap-[3px]">
           {weeks.map((w, k) => (

@@ -14,6 +14,12 @@ export type PlanItem = {
   color?: string;
   overdue?: boolean;
   priority?: number;
+  /** Se puede arrastrar: su calendario admite cambios y no se repite. */
+  movable: boolean;
+  starts_at?: string;
+  ends_at?: string;
+  all_day?: boolean;
+  due_date?: string | null;
 };
 
 export type Quit = { id: string; name: string; since: string; days: number; best_days: number; resets: number; color: string; archived: boolean };
@@ -87,6 +93,8 @@ export const panelApi = {
   sleep: (day: string, hours: number) => request<PanelToday>(`/api/panel/day/${day}/sleep`, send("PUT", { hours })),
   dump: (text: string) => request<{ parsed_by: "claude" | "reglas"; items: DumpItem[] }>("/api/panel/dump", send("POST", { text })),
   week: (start?: string) => request<WeekView>(`/api/panel/week${qs({ start })}`),
+  range: (start: string, end: string) => request<WeekView>(`/api/panel/range${qs({ start, end })}`),
+  layout: (tab: "hoy" | "ano", cards: { id: string; span: number; rows: number; hidden: boolean }[]) => request<unknown>(`/api/panel/layout/${tab}`, send("PUT", { cards })),
   year: (year: number) => request<{ year: number; logged: number; days: { date: string; score: number | null; line: string | null }[] }>(`/api/panel/year/${year}`),
   settings: (body: Partial<PanelPrefs>) => request<PanelPrefs>("/api/panel/settings", send("PUT", body)),
   theme: (body: Theme) => request<Theme>("/api/panel/theme", send("PUT", body)),

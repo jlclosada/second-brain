@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
   BookOpen,
@@ -8,6 +8,7 @@ import {
   Droplet,
   Flame,
   Footprints,
+  Inbox,
   ListTodo,
   Mic,
   Minus,
@@ -31,6 +32,7 @@ import { capitalize, fmt } from "../../lib/dates";
 import { lifeApi } from "../../lib/life";
 import { ENERGY_LABELS, MOOD_LABELS, PANEL_KEY, panelApi, type DumpItem, type PanelToday, type PlanItem } from "../../lib/panel";
 import { useVoice } from "../../lib/voice";
+import { EmailRow } from "../EmailParts";
 import { cx } from "../ui";
 import { Card, RoundBtn, Ring, Segments, usePanelAction } from "./Card";
 
@@ -56,7 +58,7 @@ export function TodayHero({ v, i }: P) {
   const next = v.next_up;
   const nextYear = new Date(v.date).getFullYear() + 1;
   return (
-    <Card hero i={i} className="justify-between gap-4 lg:col-span-5">
+    <Card hero i={i} className="justify-between gap-4">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="text-sm text-muted">{capitalize(fmt(v.date, "EEEE"))}</p>
@@ -132,7 +134,7 @@ export function DumpCard({ v, i }: P) {
   };
 
   return (
-    <Card title="Vacía la cabeza" icon={<Brain size={15} />} meta="una idea por línea" i={i} className="lg:col-span-4">
+    <Card title="Vacía la cabeza" icon={<Brain size={15} />} meta="una idea por línea" i={i}>
       <AnimatePresence mode="wait" initial={false}>
         {result ? (
           <motion.div key="r" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-1 flex-col gap-2">
@@ -202,7 +204,7 @@ export function Top3Card({ v, i }: P) {
     setDraft("");
   };
   return (
-    <Card title="Tus 3 de hoy" icon={<Target size={15} />} meta={`${done.length}/${Math.max(items.length, 3)}`} i={i} className="lg:col-span-3">
+    <Card title="Tus 3 de hoy" icon={<Target size={15} />} meta={`${done.length}/${Math.max(items.length, 3)}`} i={i}>
       <ul className="flex flex-col">
         {items.map((t, k) => {
           const on = done.includes(k);
@@ -284,7 +286,7 @@ export function PlanCard({ v, i }: P) {
   };
 
   return (
-    <Card title="Plan de hoy" icon={<Clock size={15} />} meta={`${doneCount} de ${v.plan.length}`} i={i} className="lg:col-span-4 lg:row-span-2">
+    <Card title="Plan de hoy" icon={<Clock size={15} />} meta={`${doneCount} de ${v.plan.length}`} i={i}>
       <div className="scrollbar-thin -mr-2 flex max-h-[26rem] flex-1 flex-col gap-3 overflow-y-auto pr-2">
         {v.plan.length === 0 && <p className="text-sm text-muted">Nada en la agenda. Añade algo abajo o vacía la cabeza.</p>}
         {PARTS.map(({ key, label }) => {
@@ -335,7 +337,7 @@ export function WaterCard({ v, i }: P) {
   const fill = Math.min(1, value / target);
   const add = (d: number) => run(() => panelApi.day(v.date, { water_delta: d }));
   return (
-    <Card title="Agua" icon={<Droplet size={15} />} i={i} className="lg:col-span-2">
+    <Card title="Agua" icon={<Droplet size={15} />} i={i}>
       <div className="flex flex-1 items-center gap-4">
         <button type="button" onClick={() => add(1)} disabled={busy} aria-label="Un vaso más" className="relative h-24 w-16 shrink-0 overflow-hidden rounded-b-2xl rounded-t-md border-2 border-white/15 bg-white/[0.03] transition active:scale-95">
           <motion.span
@@ -378,7 +380,7 @@ export function SleepCard({ v, i }: P) {
   const log = (h: number) => run(() => panelApi.sleep(v.date, Math.max(0.5, Math.min(16, h))));
   const max = Math.max(target + 1.5, ...nights.map((n) => n.hours ?? 0));
   return (
-    <Card title="Sueño" icon={<Moon size={15} />} meta={average ? `media 7 noches ${average} h` : undefined} i={i} className="lg:col-span-3">
+    <Card title="Sueño" icon={<Moon size={15} />} meta={average ? `media 7 noches ${average} h` : undefined} i={i}>
       <div className="flex items-start justify-between gap-3">
         <p className={cx("font-display text-5xl font-bold tabular", last === null && "text-faint")}>
           {String(shown).replace(".", ",")}
@@ -430,7 +432,7 @@ export function MoveCard({ v, i }: P) {
     if (m) run(() => panelApi.day(v.date, { move_minutes_delta: -m }));
   };
   return (
-    <Card title="Movimiento" icon={<Footprints size={15} />} meta={`objetivo ${target} min`} i={i} className="lg:col-span-3">
+    <Card title="Movimiento" icon={<Footprints size={15} />} meta={`objetivo ${target} min`} i={i}>
       <div className="flex flex-1 items-center gap-4">
         <Ring value={value / target} size={104} stroke={9} label={`${value} de ${target} minutos`}>
           <span className="font-display text-3xl font-bold tabular">{value}</span>
@@ -472,7 +474,7 @@ export function HabitsCard({ v, i }: P) {
     }
   };
   return (
-    <Card title="Hábitos" icon={<Repeat size={15} />} meta={`${doneCount}/${due.length} hoy`} i={i} className="lg:col-span-5">
+    <Card title="Hábitos" icon={<Repeat size={15} />} meta={`${doneCount}/${due.length} hoy`} i={i}>
       {v.habits.length === 0 ? (
         <p className="text-sm text-muted">
           Aún no tienes hábitos. <Link to="/rutina/habitos" className="text-cobalt hover:underline">Crea el primero</Link> y elige qué días cuenta.
@@ -510,7 +512,7 @@ export function ReadingCard({ v, i }: P) {
   const check = (field: "energy" | "mood", value: number) =>
     run(() => panelApi.check(v.date, { energy: v.checkin.energy, mood: v.checkin.mood, [field]: value }), { refresh: [["coach"]] });
   return (
-    <Card title="Lectura y ánimo" icon={<BookOpen size={15} />} meta={streak > 1 ? `${streak} días seguidos` : undefined} i={i} className="lg:col-span-3">
+    <Card title="Lectura y ánimo" icon={<BookOpen size={15} />} meta={streak > 1 ? `${streak} días seguidos` : undefined} i={i}>
       {v.reading.book ? (
         <>
           <p className="truncate text-sm text-muted" title={v.reading.book}>
@@ -567,7 +569,7 @@ export function QuitsCard({ v, i }: P) {
   const [confirm, setConfirm] = useState<string | null>(null);
   const add = () => name.trim() && run(() => panelApi.createQuit({ name: name.trim() }), { ok: "Racha empezada. Día 0: a por ello." }).then(() => setName(""));
   return (
-    <Card title="Rachas" icon={<Flame size={15} />} meta="días sin" i={i} className="lg:col-span-4">
+    <Card title="Rachas" icon={<Flame size={15} />} meta="días sin" i={i}>
       <ul className="flex flex-col gap-2">
         {v.quits.map((q) => (
           <li key={q.id} className="panel-inner flex items-center gap-3 bg-white/[0.03] px-3 py-2 ring-1 ring-white/[0.06] ring-inset">
@@ -620,7 +622,7 @@ export function LineCard({ v, i }: P) {
   useEffect(() => setText(v.line ?? ""), [v.line]);
   const save = () => (text.trim() || "") !== (v.line ?? "") && run(() => panelApi.day(v.date, { line: text }), { ok: "Guardado" });
   return (
-    <Card title="Una línea al día" icon={<PenLine size={15} />} meta={`${text.length}/280`} i={i} className="lg:col-span-4">
+    <Card title="Una línea al día" icon={<PenLine size={15} />} meta={`${text.length}/280`} i={i}>
       <textarea
         value={text}
         maxLength={280}
@@ -648,7 +650,7 @@ export function ListCard({ v, i }: P) {
   const { run } = usePanelAction();
   const qc = useQueryClient();
   return (
-    <Card title="La lista" icon={<ListTodo size={15} />} meta={`${v.list.count} abiertas`} i={i} className="lg:col-span-4">
+    <Card title="La lista" icon={<ListTodo size={15} />} meta={`${v.list.count} abiertas`} i={i}>
       {v.list.items.length === 0 ? (
         <p className="text-sm text-muted">Lo que no tiene día cae aquí. Vacía la cabeza y Jarvis lo deja ordenado.</p>
       ) : (
@@ -664,6 +666,33 @@ export function ListCard({ v, i }: P) {
       )}
       <Link to="/tareas" className="mt-auto inline-flex items-center gap-1 pt-3 text-sm text-cobalt hover:underline">
         Ver todas <ArrowRight size={14} />
+      </Link>
+    </Card>
+  );
+}
+
+// ── Correo ────────────────────────────────────────────────────────────────
+
+export function MailCard({ i }: { i?: number }) {
+  const q = useQuery({ queryKey: ["today"], queryFn: api.today, refetchInterval: 2 * 60_000 });
+  const inbox = q.data?.inbox;
+  return (
+    <Card title="Correo" icon={<Inbox size={15} />} meta={inbox ? `${inbox.counts.attention} por contestar` : undefined} i={i}>
+      {!q.data ? null : !inbox ? (
+        <p className="text-sm text-muted">
+          Conecta Google en <Link to="/ajustes" className="text-cobalt hover:underline">Ajustes</Link> y aquí verás lo que necesita respuesta.
+        </p>
+      ) : inbox.emails.length ? (
+        <ul className="-mx-2 divide-y divide-white/[0.06]">
+          {inbox.emails.slice(0, 4).map((e) => (
+            <EmailRow key={e.id} email={e} dense />
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted">Bandeja al día.</p>
+      )}
+      <Link to="/bandeja" className="mt-auto inline-flex items-center gap-1 pt-3 text-sm text-cobalt hover:underline">
+        Abrir el correo <ArrowRight size={14} />
       </Link>
     </Card>
   );
