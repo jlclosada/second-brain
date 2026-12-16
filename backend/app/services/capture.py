@@ -129,6 +129,12 @@ def _t(value: str | None) -> time | None:
 
 def capture(db: Session, text: str, commit: bool = True, kind: str | None = None) -> CaptureOut:
     parsed, by = interpret(text)
+    return materialize(db, parsed, by, text, commit=commit, kind=kind)
+
+
+def materialize(db: Session, parsed: CaptureParse, by: str, text: str, *, commit: bool = True,
+                kind: str | None = None) -> CaptureOut:
+    """Crea la tarea, evento, nota o recordatorio que describe `parsed` (ya interpretado)."""
     if kind and kind != parsed.kind:
         if kind == "note" and not parsed.body:
             parsed.body = text

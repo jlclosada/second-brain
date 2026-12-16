@@ -10,6 +10,7 @@ import {
   FolderKanban,
   GraduationCap,
   Inbox,
+  LayoutDashboard,
   LayoutGrid,
   NotebookPen,
   Plus,
@@ -36,6 +37,7 @@ type NavItem = { to: string; label: string; icon: typeof Sparkles; end?: boolean
 
 const GENERAL: NavItem[] = [
   { to: "/", label: "Jarvis", icon: Sparkles, end: true, match: ["/hoy", "/buscar"] },
+  { to: "/panel", label: "Panel", icon: LayoutDashboard },
   { to: "/calendario", label: "Agenda", icon: CalendarDays },
   { to: "/tareas", label: "Tareas", icon: CheckSquare },
   { to: "/rutina", label: "Rutina", icon: Target },
@@ -58,6 +60,7 @@ const MORE = [...GENERAL.slice(4), ...LIBRARY];
 const SECTION_LABEL: Record<string, string> = {
   "": "Jarvis",
   hoy: "Jarvis",
+  panel: "Panel",
   buscar: "Búsqueda",
   calendario: "Agenda",
   tareas: "Tareas",

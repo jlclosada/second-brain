@@ -3,6 +3,7 @@ from app.models.integrations import Email, Integration
 from app.models.items import CATEGORIES, KINDS, Chunk, Document, Item, ItemLink
 from app.models.learning import LearningEntry, LearningGoal, LearningTopic
 from app.models.life import TIME_CATEGORIES, AiCache, Habit, HabitLog, TimeEntry
+from app.models.panel import WHEEL_AREAS, DayLog, QuitStreak, WheelRating
 from app.models.planning import Calendar, Event, Note, Project, Reminder, Task
 from app.models.system import (
     Account,
@@ -27,6 +28,7 @@ __all__ = [
     "CheckIn",
     "Chunk",
     "Conversation",
+    "DayLog",
     "Document",
     "Email",
     "Event",
@@ -46,6 +48,7 @@ __all__ = [
     "Notification",
     "Project",
     "PushSubscription",
+    "QuitStreak",
     "Reminder",
     "Review",
     "TIME_CATEGORIES",
@@ -53,4 +56,6 @@ __all__ = [
     "TimeEntry",
     "UserSession",
     "VaultNote",
+    "WHEEL_AREAS",
+    "WheelRating",
 ]
