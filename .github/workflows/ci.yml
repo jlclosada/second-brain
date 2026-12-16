@@ -8,16 +8,6 @@ on:
 jobs:
   backend:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: pgvector/pgvector:pg16
-        env:
-          POSTGRES_USER: brain
-          POSTGRES_PASSWORD: brain
-          POSTGRES_DB: brain_test
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U brain" --health-interval 5s --health-retries 10
     defaults:
       run:
         working-directory: backend
@@ -28,6 +18,16 @@ jobs:
           python-version: "3.13"
           cache: pip
           cache-dependency-path: backend/requirements*.txt
+      # Postgres 16 ya viene en el runner; pgvector sale de los paquetes de Ubuntu.
+      # Así el CI no descarga nada de Docker Hub (que limita y rechaza a los runners).
+      - name: Postgres 16 + pgvector
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q postgresql-16 postgresql-16-pgvector
+          sudo systemctl start postgresql
+          sudo -u postgres psql -c "CREATE ROLE brain LOGIN SUPERUSER PASSWORD 'brain'"
+          sudo -u postgres createdb -O brain brain_test
+          pg_isready -h localhost -p 5432
       - run: pip install -r requirements-dev.txt
       - run: ruff check .
       - run: pytest -q
@@ -53,4 +53,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - run: docker build -t second-brain .
+      - run: >-
+          docker build -t second-brain
+          --build-arg NODE_IMAGE=public.ecr.aws/docker/library/node:22-alpine
+          --build-arg PYTHON_IMAGE=public.ecr.aws/docker/library/python:3.13-slim
+          .

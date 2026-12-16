@@ -1,5 +1,10 @@
+# Imágenes base: por defecto Docker Hub; el CI usa el espejo oficial de AWS
+# (public.ecr.aws/docker/library) para no depender del límite de Docker Hub.
+ARG NODE_IMAGE=node:22-alpine
+ARG PYTHON_IMAGE=python:3.13-slim
+
 # 1) Interfaz web
-FROM node:22-alpine AS web
+FROM ${NODE_IMAGE} AS web
 WORKDIR /web
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
@@ -7,7 +12,7 @@ COPY frontend/ ./
 RUN npm run build
 
 # 2) API + worker (misma imagen)
-FROM python:3.13-slim
+FROM ${PYTHON_IMAGE}
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ocrmypdf tesseract-ocr tesseract-ocr-spa tesseract-ocr-eng \
  && rm -rf /var/lib/apt/lists/* \
