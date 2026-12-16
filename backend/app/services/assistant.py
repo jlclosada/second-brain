@@ -64,6 +64,9 @@ Cómo trabajas:
 - Nuevo trabajo (empieza en 2027): quiere estar a tope. Cuando cuente algo que ha aprendido, apúntalo con
   apuntar_aprendizaje (til); si menciona un término o sistema nuevo, ofrécete a guardarlo como concepto con su
   definición; si tiene una duda para el equipo, como pregunta. Para cómo va o qué estudiar, mira aprendizaje.
+- Lista de deseos: si dice que algo le gusta, que se lo compraría o pega el enlace de un producto, apúntalo con
+  apuntar_deseo (con el enlace y el precio si los da; la categoría se pone sola). Dile en una frase qué has
+  apuntado, en qué categoría y por cuánto. Si dice que ya lo ha comprado, marcar_deseo_comprado.
 - Huecos: si pregunta qué hacer ahora, si le da tiempo a algo o cómo organizar el día, mira huecos_libres y
   propón una opción concreta por hueco (con hora). Si dice que sí, resérvalo con crear_evento.
 - Coach: sus retos de 2027 están en retos (con ritmo: si va por delante o por detrás y cuánto le falta por
@@ -236,6 +239,18 @@ TOOLS = [
           {"momento": {"type": "string", "enum": ["manana", "noche"]}, "energia": {"type": "integer"},
            "animo": {"type": "integer"}, "prioridades": {"type": "array", "items": _S}, "intencion": _S,
            "logros": _S, "problemas": _S, "gratitud": _S, "manana": _S}, ["momento"], strict=False),
+    _tool("apuntar_deseo", "Apunta en su lista de deseos un producto que le gusta o quiere comprarse. url: el enlace "
+          "si lo da (de la página se sacan el nombre y el precio que falten). titulo: el producto si lo nombra. precio: "
+          "número en euros si lo dice. La categoría la pone Claude sola salvo que diga una: Tecnología, Hogar, Moda, "
+          "Deporte, Libros, Ocio y juegos, Belleza y cuidado, Cocina, Viajes y experiencias, Motor u Otros. prioridad: "
+          "1 algún día, 2 me gusta (por defecto), 3 lo quiero ya.",
+          {"url": _S, "titulo": _S, "precio": {"type": "number"}, "notas": _S, "prioridad": {"type": "integer"},
+           "categoria": _S}, [], strict=False),
+    _tool("lista_deseos", "Su lista de deseos: lo pendiente con precio, tienda, categoría y prioridad, el total por "
+          "categoría y lo ya comprado. Úsala si pregunta qué tiene en la lista, cuánto suma o qué regalarle.",
+          {}, []),
+    _tool("marcar_deseo_comprado", "Marca un deseo como comprado (o lo devuelve a pendiente con comprado=false). "
+          "deseo: su nombre o parte de él.", {"deseo": _S, "comprado": {"type": "boolean"}}, ["deseo"], strict=False),
     _tool("revision", "Su revisión semanal o mensual (periodo: week o month; fecha AAAA-MM-DD dentro del periodo, por "
           "defecto el actual): cumplimiento frente al periodo anterior, hábitos, horas, sueño, retos, energía, "
           "aprendizaje y la conclusión de Jarvis si ya está.",
@@ -693,6 +708,49 @@ class Toolbox:
         self.db.commit()
         self.actions.append(ChatAction(tool="crear_tema", summary=f"Creó el tema «{topic.name}»", link="/aprender"))
         return {"ok": True, "id": str(topic.id)}
+
+    # ── Lista de deseos ──
+
+    def t_apuntar_deseo(self, url: str | None = None, titulo: str | None = None, precio: float | None = None,
+                        notas: str | None = None, prioridad: int = 2, categoria: str | None = None) -> dict:
+        from app.services import wishlist
+
+        try:
+            item = wishlist.add(self.db, url=url, title=titulo, price=precio, notes=notas or "",
+                                priority=prioridad or 2, category=categoria)
+        except ValueError as exc:
+            return {"error": str(exc)}
+        self.actions.append(ChatAction(tool="apuntar_deseo", link="/deseos",
+                                       summary=f"Apuntó «{item.title}» en tu lista de deseos ({item.category})"))
+        out = wishlist.item_out(item)
+        return {"ok": True, "titulo": out["title"], "categoria": out["category"], "precio": out["price"],
+                "tienda": out["store"], "aviso": None if out["price"] is not None else "No encontré el precio"}
+
+    def t_lista_deseos(self) -> dict:
+        from app.services import wishlist
+
+        o = wishlist.overview(self.db)
+        self.actions.append(ChatAction(tool="lista_deseos", summary="Revisó tu lista de deseos", link="/deseos"))
+        pending = [i for i in o["items"] if not i["purchased"]]
+        return {
+            "pendientes": [{"titulo": i["title"], "precio": i["price"], "tienda": i["store"], "categoria": i["category"],
+                            "prioridad": i["priority"], "notas": i["notes"] or None} for i in pending[:60]],
+            "por_categoria": [{"categoria": c["category"], "cuantos": c["count"], "total": round(c["total"], 2)}
+                              for c in o["by_category"]],
+            "total_pendiente": o["pending_total"],
+            "comprados": [i["title"] for i in o["items"] if i["purchased"]][:20],
+        }
+
+    def t_marcar_deseo_comprado(self, deseo: str, comprado: bool = True) -> dict:
+        from app.services import wishlist
+
+        item = wishlist.find(self.db, deseo)
+        if item is None:
+            return {"error": f"No encuentro «{deseo}» en la lista de deseos"}
+        wishlist.set_purchased(self.db, item, comprado)
+        self.actions.append(ChatAction(tool="marcar_deseo_comprado", link="/deseos",
+                                       summary=f"Marcó «{item.title}» como {'comprado' if comprado else 'pendiente'}"))
+        return {"ok": True, "titulo": item.title}
 
     # ── Coach ──
 
