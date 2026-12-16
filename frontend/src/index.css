@@ -37,6 +37,11 @@
   --shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 8px 24px -12px rgb(0 0 0 / 0.6);
   --night: #0a0c11;
   --night-ink: #eceff5;
+  /* Panel del día: el tema puede cambiar el brillo de fondo, el cristal y las esquinas. */
+  --glow: #4f7dff;
+  --panel-alpha: 75%;
+  --panel-blur: 13px;
+  --panel-radius: 20px;
   color-scheme: dark;
 }
 
@@ -354,7 +359,7 @@ mark {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: radial-gradient(80rem 28rem at 50% -12rem, rgb(111 156 255 / 0.07), transparent 70%), var(--paper);
+  background: radial-gradient(80rem 28rem at 50% -12rem, color-mix(in srgb, var(--glow) 9%, transparent), transparent 70%), var(--paper);
 }
 
 /* Tarjeta: superficie sólida con borde y sombra corta. */
@@ -464,4 +469,69 @@ kbd,
   background: repeating-linear-gradient(135deg, rgb(52 211 153 / 0.16) 0 4px, transparent 4px 8px);
   border-left: 1px solid rgb(52 211 153 / 0.35);
   border-right: 1px solid rgb(52 211 153 / 0.35);
+}
+
+/* ── Panel del día ─────────────────────────────────────────────────────── */
+
+/* Fondo con el brillo del tema: más intenso que el del resto de la app. */
+.panel-glow {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60rem 40rem at 8% -10%, color-mix(in srgb, var(--glow) 34%, transparent), transparent 62%),
+    radial-gradient(50rem 36rem at 100% 105%, color-mix(in srgb, var(--glow) 18%, transparent), transparent 60%),
+    var(--paper);
+}
+
+.panel-card {
+  position: relative;
+  border-radius: var(--panel-radius);
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.035), transparent 45%),
+    color-mix(in srgb, var(--surface) var(--panel-alpha), transparent);
+  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 18px 40px -24px rgb(0 0 0 / 0.7);
+  backdrop-filter: blur(var(--panel-blur)) saturate(1.15);
+  -webkit-backdrop-filter: blur(var(--panel-blur)) saturate(1.15);
+}
+
+/* La tarjeta destacada (Hoy, palabra del año): bañada en el color del tema. */
+.panel-card-hero {
+  background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--glow) 45%, transparent), transparent 60%),
+    color-mix(in srgb, var(--surface) var(--panel-alpha), transparent);
+  border-color: color-mix(in srgb, var(--cobalt) 30%, var(--line));
+}
+
+.panel-inner {
+  border-radius: calc(var(--panel-radius) * 0.6);
+}
+
+.panel-title {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.panel-display {
+  font-family: "Panel Display", var(--font-display);
+  font-weight: 800;
+  font-stretch: 75%;
+  letter-spacing: -0.035em;
+  line-height: 0.85;
+  text-transform: uppercase;
+}
+
+.panel-accent-btn {
+  background: var(--cobalt);
+  color: var(--paper);
+  box-shadow: 0 6px 20px -6px color-mix(in srgb, var(--cobalt) 70%, transparent);
+}
+.panel-accent-btn:hover {
+  filter: brightness(1.08);
 }

@@ -63,6 +63,9 @@ _IN_RE = re.compile(r"\b(?:en|dentro\s+de)\s+(\d{1,3}|un|una|media)\s+(minutos?|
 _REL_RE = re.compile(r"\b(pasado\s+manana|manana|hoy|esta\s+noche|esta\s+tarde)\b")
 _NEXT_WEEK_RE = re.compile(r"\b(?:la\s+)?(?:proxima\s+semana|semana\s+que\s+viene)\b")
 _WEEKDAY_RE = re.compile(r"\b(?:el\s+)?(?:(proximo|este|que\s+viene)\s+)?(lunes|martes|miercoles|jueves|viernes|sabado|domingo)(?:\s+que\s+viene)?\b")
+# Abreviados ("dentista mar 16h"): solo cuenta si la frase lleva hora, para no confundir "mar" o "dom".
+WEEKDAY_ABBR = {"lun": 0, "mar": 1, "mie": 2, "jue": 3, "vie": 4, "sab": 5, "dom": 6}
+_WEEKDAY_ABBR_RE = re.compile(r"\b(?:el\s+)?(lun|mar|mie|jue|vie|sab|dom)\b\.?")
 _DMY_RE = re.compile(r"\b(?:el\s+)?(?:dia\s+)?(\d{1,2})\s+de\s+(" + "|".join(MONTHS) + r")(?:\s+(?:de|del)\s+(\d{4}))?\b")
 _SLASH_RE = re.compile(r"\b(?:el\s+)?(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?\b")
 _DAYNUM_RE = re.compile(r"\b(?:el\s+)?dia\s+(\d{1,2})\b")
@@ -151,6 +154,11 @@ def parse(text: str, now: datetime) -> When:
             ahead = 7
         result.day = today + timedelta(days=ahead)
         take(m)
+    if result.day is None and result.at is not None and (m := _WEEKDAY_ABBR_RE.search(folded)):
+        ahead = (WEEKDAY_ABBR[m.group(1)] - today.weekday()) % 7 or 7
+        result.day = today + timedelta(days=ahead)
+        for other in _WEEKDAY_ABBR_RE.finditer(folded):  # "lun mié vie": el primero manda; fuera del título
+            take(other)
     if result.day is None and (m := _NEXT_WEEK_RE.search(folded)):
         result.day = today + timedelta(days=7 - today.weekday())
         take(m)
