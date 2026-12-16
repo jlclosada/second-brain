@@ -87,13 +87,17 @@ class AssistantUnavailable(RuntimeError):
 # herramientas. Las que tienen muchos opcionales van sin modo estricto: sus opcionales simplemente
 # se pueden omitir (y en Python tienen valor por defecto).
 MAX_STRICT_UNIONS = 16
+# Claude rechaza (400) más de 20 herramientas estrictas en una petición.
+MAX_STRICT_TOOLS = 20
 
 
 def _tool(name: str, description: str, properties: dict, required: list[str], strict: bool = True) -> dict:
+    # Una herramienta sin parámetros no gana nada siendo estricta, y Claude admite como mucho
+    # MAX_STRICT_TOOLS estrictas por petición: solo lo son las que tienen parámetros que validar.
     return {
         "name": name,
         "description": description,
-        "strict": strict,
+        "strict": strict and bool(properties),
         "input_schema": {
             "type": "object",
             "properties": properties,
